@@ -1,0 +1,5 @@
+build/
+dist/
+nbproject/private/
+config.txt
+*.class
