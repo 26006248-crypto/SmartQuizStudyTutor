@@ -1,5 +1,18 @@
 package service;
 
+import model.User;
+import model.Student;
+import model.Instructor;
+import model.Question;
+import model.MCQQuestion;
+import model.ShortAnswerQuestion;
+import model.QuizAttempt;
+import model.StudyLog;
+
+import exception.InvalidInputException;
+import exception.DuplicateRecordException;
+import exception.StorageFullException;
+
 /**
  * Fixed-capacity in-memory data manager.
  * All active records occupy indexes [0, count); unused slots are null.
