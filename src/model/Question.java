@@ -56,6 +56,10 @@ public abstract class Question {
         this.topic=topic.trim();
     }
     
+    public String getPrompt(){
+        return prompt;
+    }
+    
     public void setPrompt(String prompt){
         if(prompt==null||prompt.trim().isEmpty()){
             throw new IllegalArgumentException("Question prompt cannot be blank.");

@@ -29,7 +29,7 @@ public class MCQQuestion extends Question {
         this.options=new String[options.length];
         for(int i=0;i<options.length;i++){
             if(options[i]==null||options[i].trim().isEmpty()){
-                throw new IllegalArgumentException("Option cannot br blank.");
+                throw new IllegalArgumentException("Option cannot be blank.");
             }
             this.options[i]=options[i].trim();
         }
