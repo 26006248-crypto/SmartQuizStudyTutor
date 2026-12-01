@@ -47,24 +47,6 @@ public class FileStorageManager {
         createFile("study_logs.txt");
     }
 
-    public void saveUser(String userId, String name, String role) {
-        try {
-            PrintWriter writer = new PrintWriter(
-                    new FileWriter("users.txt", true)
-            );
-
-            writer.println(userId + "|" + name + "|" + role);
-
-            writer.close();
-
-            System.out.println("User saved successfully!");
-
-        } catch (IOException e) {
-            System.out.println("Error saving user.");
-            e.printStackTrace();
-        }
-    }
-
     public void saveQuestions(QuizManager manager) {
         try (PrintWriter writer = new PrintWriter(
                 new FileWriter("questions.txt", false))) {
@@ -337,11 +319,166 @@ public class FileStorageManager {
         }
     }
 
-    public static void main(String[] args) {
-        FileStorageManager manager = new FileStorageManager();
+    public void loadQuestions(QuizManager manager) {
+        try (BufferedReader br = new BufferedReader(
+                new FileReader("questions.txt"))) {
 
-        manager.createAllFiles();
-        manager.readUsers();
+            String line;
+
+            while ((line = br.readLine()) != null) {
+                String[] data = line.split("\\|", -1);
+
+                try {
+                    if (data.length == 8 && data[0].equals("MCQ")) {
+
+                        String questionId = data[1];
+                        String courseCode = data[2];
+                        String topic = data[3];
+                        String prompt = data[4];
+                        int points = Integer.parseInt(data[5]);
+                        String[] options = data[6].split(";");
+                        String correctOption = data[7];
+
+                        MCQQuestion question = new MCQQuestion(
+                                questionId,
+                                courseCode,
+                                topic,
+                                prompt,
+                                points,
+                                options,
+                                correctOption
+                        );
+
+                        manager.loadQuestion(question);
+
+                    } else if (data.length == 7
+                            && data[0].equals("SHORT")) {
+
+                        String questionId = data[1];
+                        String courseCode = data[2];
+                        String topic = data[3];
+                        String prompt = data[4];
+                        int points = Integer.parseInt(data[5]);
+                        String expectedAnswer = data[6];
+
+                        ShortAnswerQuestion question
+                                = new ShortAnswerQuestion(
+                                        questionId,
+                                        courseCode,
+                                        topic,
+                                        prompt,
+                                        points,
+                                        expectedAnswer
+                                );
+
+                        manager.loadQuestion(question);
+                    }
+
+                } catch (Exception e) {
+                    System.out.println("Error loading question.");
+                    System.out.println(e.getMessage());
+                }
+            }
+
+            System.out.println("Questions loaded successfully!");
+
+        } catch (IOException e) {
+            System.out.println("Error reading questions file.");
+            e.printStackTrace();
+        }
+    }
+
+    public void loadAttempts(QuizManager manager) {
+
+        try (BufferedReader br = new BufferedReader(
+                new FileReader("attempts.txt"))) {
+
+            String line;
+
+            while ((line = br.readLine()) != null) {
+
+                String[] data = line.split("\\|", -1);
+
+                if (data.length != 7) {
+                    continue;
+                }
+
+                try {
+                    QuizAttempt attempt = new QuizAttempt(
+                            data[0],
+                            data[1],
+                            data[2],
+                            data[3],
+                            Boolean.parseBoolean(data[4]),
+                            Double.parseDouble(data[5]),
+                            Double.parseDouble(data[6])
+                    );
+
+                    manager.loadAttempt(attempt);
+
+                } catch (Exception e) {
+                    System.out.println("Error loading attempt.");
+                    System.out.println(e.getMessage());
+                }
+            }
+
+            System.out.println("Attempts loaded successfully!");
+
+        } catch (IOException e) {
+            System.out.println("Error reading attempts file.");
+            e.printStackTrace();
+        }
+    }
+
+    public void loadStudyLogs(QuizManager manager) {
+
+        try (BufferedReader br = new BufferedReader(
+                new FileReader("study_logs.txt"))) {
+
+            String line;
+
+            while ((line = br.readLine()) != null) {
+
+                String[] data = line.split("\\|", -1);
+
+                if (data.length != 6) {
+                    continue;
+                }
+
+                try {
+                    StudyLog log = new StudyLog(
+                            data[0],
+                            data[1],
+                            data[2],
+                            data[3],
+                            Integer.parseInt(data[4]),
+                            Integer.parseInt(data[5])
+                    );
+
+                    manager.loadStudyLog(log);
+
+                } catch (Exception e) {
+                    System.out.println("Error loading study log.");
+                    System.out.println(e.getMessage());
+                }
+            }
+
+            System.out.println("Study logs loaded successfully!");
+
+        } catch (IOException e) {
+            System.out.println("Error reading study logs file.");
+            e.printStackTrace();
+        }
+    }
+
+    public void saveAllData(QuizManager manager) {
+
+        saveUsers(manager);
+        saveQuestions(manager);
+        saveAttempts(manager);
+        saveStudyLogs(manager);
+
+        System.out.println("All data saved successfully!");
     }
 
 }
