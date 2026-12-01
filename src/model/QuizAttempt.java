@@ -1,6 +1,6 @@
 package model;
 
-/** Represents one student's answer attempt for one question. */
+/** One student's answer attempt. Validation is enforced by QuizManager. */
 public class QuizAttempt {
     private String attemptId;
     private String studentId;
@@ -11,8 +11,8 @@ public class QuizAttempt {
     private double maxScore;
 
     public QuizAttempt(String attemptId, String studentId, String questionId,
-                      String submittedAnswer, boolean isCorrect,
-                      double earnedScore, double maxScore) {
+                       String submittedAnswer, boolean isCorrect,
+                       double earnedScore, double maxScore) {
         this.attemptId = attemptId;
         this.studentId = studentId;
         this.questionId = questionId;
