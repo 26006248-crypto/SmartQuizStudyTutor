@@ -10,7 +10,7 @@ import java.io.PrintWriter;
 import java.io.IOException;
 import java.io.FileReader;
 import java.io.BufferedReader;
-import model.QuizManager;
+import service.QuizManager;
 import model.User;
 import model.Student;
 import model.Instructor;
@@ -241,6 +241,47 @@ public class FileStorageManager {
 
         } catch (IOException e) {
             System.out.println("Error reading users.");
+            e.printStackTrace();
+        }
+    }
+
+    public void loadUsers(QuizManager manager) {
+
+        try (BufferedReader br = new BufferedReader(
+                new FileReader("users.txt"))) {
+
+            String line;
+
+            while ((line = br.readLine()) != null) {
+
+                String[] data = line.split("\\|", -1);
+
+                if (data.length != 3) {
+                    continue;
+                }
+
+                String userId = data[0];
+                String name = data[1];
+                String role = data[2];
+
+                try {
+                    if (role.equals("STUDENT")) {
+                        manager.loadUser(new Student(userId, name));
+
+                    } else if (role.equals("INSTRUCTOR")) {
+                        manager.loadUser(new Instructor(userId, name));
+                    }
+
+                } catch (Exception e) {
+                    System.out.println("Error loading user: " + userId);
+                    System.out.println(e.getMessage());
+                }
+            }
+
+            System.out.println("Users loaded successfully!");
+
+        } catch (IOException e) {
+            System.out.println("Error reading users file.");
             e.printStackTrace();
         }
     }
