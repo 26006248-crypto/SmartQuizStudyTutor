@@ -2,5 +2,8 @@ config.txt
 /build/
 /dist/
 /nbproject/private/
+/backup/
+/data/.runtime/
+*.tmp
 *.class
 

@@ -1,20 +1,100 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Main.java to edit this template
- */
 package smartquizstudytutor;
 
+import ai.AIHelper;
+import ai.AITutor;
+import app.ApiServer;
+import app.ConsoleMenu;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Scanner;
+import service.LearningHub;
+import storage.DataStore;
+
 /**
+ * Entry point of SmartQuiz - UM Learning Hub.
  *
- * @author loo chia hui
+ *   java -cp build/classes smartquizstudytutor.SmartQuizStudyTutor            text menu (Scanner)
+ *   java -cp build/classes smartquizstudytutor.SmartQuizStudyTutor --server   API server only
+ *   optional: --port=8080 --data=data --config=config.txt
+ *
+ * Data is stored in .txt files in the data folder; the AI key is read from config.txt.
+ *
+ * @author loo chia hui (original), upgraded for SmartQuiz - UM Learning Hub
  */
 public class SmartQuizStudyTutor {
 
-    /**
-     * @param args the command line arguments
-     */
     public static void main(String[] args) {
-        // TODO code application logic here
+        boolean serverOnly = false;
+        int port = 8080;
+        Path dataFolder = Path.of("data");
+        Path config = Path.of("config.txt");
+        for (String arg : args) {
+            if (arg.equals("--server")) serverOnly = true;
+            else if (arg.startsWith("--port=")) port = parsePort(arg.substring(7));
+            else if (arg.startsWith("--data=")) dataFolder = Path.of(arg.substring(7));
+            else if (arg.startsWith("--config=")) config = Path.of(arg.substring(9));
+        }
+        LearningHub hub;
+        try {
+            DataStore store = new DataStore(dataFolder);
+            AITutor tutor = new AITutor(new AIHelper(config, dataFolder.resolve("ai_log.txt")));
+            hub = new LearningHub(store, tutor);
+            System.out.println(hub.aiStatusLine());   // never prints the key itself
+            if (store.getSkippedLines() > 0) {
+                System.out.println("Warning: " + store.getSkippedLines() + " damaged line(s) in the data files were skipped.");
+            }
+        } catch (IOException failure) {
+            System.out.println("Could not open the data folder " + dataFolder.toAbsolutePath() + ": " + failure.getMessage());
+            return;
+        }
+        ApiServer api = new ApiServer(hub, port, readSetting(config, "ALLOWED_ORIGIN"));
+        if (serverOnly) {
+            try {
+                api.start();
+                System.out.println("SmartQuiz API running at http://localhost:" + port + "/api/health");
+                System.out.println("Data folder: " + dataFolder.toAbsolutePath());
+                System.out.println("Press Ctrl+C to stop.");
+                Runtime.getRuntime().addShutdownHook(new Thread(api::stop));
+            } catch (IOException failure) {
+                System.out.println("Could not start the server on port " + port + ": " + failure.getMessage());
+            }
+            return;
+        }
+        Scanner in = new Scanner(System.in);
+        try {
+            new ConsoleMenu(hub, api, in).run();
+        } catch (IllegalStateException inputClosed) {
+            System.out.println("\nInput closed. Data has been saved.");
+            api.stop();
+        }
     }
-    
+
+    private static int parsePort(String text) {
+        try {
+            int port = Integer.parseInt(text.trim());
+            if (port > 0 && port < 65536) return port;
+        } catch (NumberFormatException ignored) {
+            // use the default below
+        }
+        System.out.println("Invalid port '" + text + "', using 8080.");
+        return 8080;
+    }
+
+    /** Reads one KEY=VALUE setting from config.txt, or "" if it is missing. */
+    private static String readSetting(Path config, String key) {
+        if (!Files.exists(config)) return "";
+        try (BufferedReader reader = Files.newBufferedReader(config, StandardCharsets.UTF_8)) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                int equals = line.indexOf('=');
+                if (equals > 0 && line.substring(0, equals).trim().equals(key)) return line.substring(equals + 1).trim();
+            }
+        } catch (IOException unreadable) {
+            return "";
+        }
+        return "";
+    }
 }
