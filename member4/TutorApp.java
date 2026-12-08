@@ -72,12 +72,15 @@ public final class TutorApp {
         JPanel workspace = page(session.name() + " · " + session.role());
         JTabbedPane tabs = new JTabbedPane();
         if (session.role() == StudyBackend.Role.STUDENT) {
-            QuizPanel quiz = new QuizPanel(backend.questions(), session);
-            tabs.addTab("Quiz", quiz);
-            tabs.addTab("Study tracker", studyTracker());
-        } else {
-            tabs.addTab("Question bank", questionBank());
-        }
+    QuizPanel quiz = new QuizPanel(backend.questions(), session);
+
+    tabs.addTab("Quiz", quiz);
+    tabs.addTab("Study tracker", studyTracker());
+    tabs.addTab("Study Room", new StudyRoomPanel());
+
+     } else {
+    tabs.addTab("Question bank", questionBank());
+     }
         workspace.add(tabs, BorderLayout.CENTER);
         JButton signOut = new JButton("Switch role");
         signOut.addActionListener(event -> {
