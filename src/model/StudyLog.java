@@ -40,6 +40,10 @@ public class StudyLog {
     public int getFocusScore() { return focusScore; }
     public String getDate() { return date; }
 
+    public static double calculateAverageFocusScore(int sum, int count) {
+        return count <= 0 ? 0.0 : (double) sum / count;
+    }
+
     public String getFormattedDuration() {
         int hours = minutesSpent / 60;
         int minutes = minutesSpent % 60;

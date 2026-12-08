@@ -9,6 +9,7 @@ import java.util.concurrent.ExecutionException;
 import javax.swing.*;
 
 public final class TutorApp {
+
     private final StudyBackend backend;
     private final AIHelper ai;
     private final boolean demo;
@@ -28,7 +29,9 @@ public final class TutorApp {
     }
 
     public static void main(String[] args) {
-        SwingUtilities.invokeLater(() -> new TutorApp(new DemoBackend(), new AIHelper(), true).show());
+        SwingUtilities.invokeLater(()
+                -> new TutorApp(new QuizManagerBackend(), new AIHelper()).show()
+        );
     }
 
     public void show() {
@@ -50,7 +53,9 @@ public final class TutorApp {
         row(form, "User ID", id);
         JButton enter = new JButton("Sign in");
         row(form, "", enter);
-        if (demo) row(form, "Demo IDs", new JLabel("S001 (Student) · I001 (Instructor)"));
+        if (demo) {
+            row(form, "Demo IDs", new JLabel("S001 (Student) · I001 (Instructor)"));
+        }
         JPanel body = new JPanel(new BorderLayout());
         body.add(form, BorderLayout.NORTH);
         page.add(body, BorderLayout.CENTER);
@@ -66,12 +71,15 @@ public final class TutorApp {
         JPanel workspace = page(session.name() + " · " + session.role());
         JTabbedPane tabs = new JTabbedPane();
         if (session.role() == StudyBackend.Role.STUDENT) {
-            QuizPanel quiz = new QuizPanel(backend.questions(), session);
-            tabs.addTab("Quiz", quiz);
-            tabs.addTab("Study tracker", studyTracker());
-        } else {
-            tabs.addTab("Question bank", questionBank());
-        }
+    QuizPanel quiz = new QuizPanel(backend.questions(), session);
+
+    tabs.addTab("Quiz", quiz);
+    tabs.addTab("Study tracker", studyTracker());
+    tabs.addTab("Study Room", new StudyRoomPanel(session.name()));
+
+     } else {
+    tabs.addTab("Question bank", questionBank());
+     }
         workspace.add(tabs, BorderLayout.CENTER);
         JButton signOut = new JButton("Switch role");
         signOut.addActionListener(event -> {
@@ -85,6 +93,7 @@ public final class TutorApp {
     }
 
     private final class QuizPanel extends JPanel {
+
         private final StudyBackend.Question[] questions;
         private final StudyBackend.Session student;
         private final boolean[] used;
@@ -126,7 +135,9 @@ public final class TutorApp {
             explain.addActionListener(event -> requestExplanation());
             next.addActionListener(event -> advance());
             written.addActionListener(event -> {
-                if (submit.isEnabled()) submit.doClick();
+                if (submit.isEnabled()) {
+                    submit.doClick();
+                }
             });
             advance();
         }
@@ -135,8 +146,12 @@ public final class TutorApp {
             String topic = preferSameTopic && index >= 0 ? questions[index].topic() : "";
             int candidate = -1;
             for (int i = 0; i < questions.length; i++) {
-                if (used[i]) continue;
-                if (candidate < 0) candidate = i;
+                if (used[i]) {
+                    continue;
+                }
+                if (candidate < 0) {
+                    candidate = i;
+                }
                 if (questions[i].topic().equalsIgnoreCase(topic)) {
                     candidate = i;
                     break;
@@ -169,10 +184,14 @@ public final class TutorApp {
             StudyBackend.Question question = questions[index];
             String value = written.getText().trim();
             if (question.multipleChoice()) {
-                if (choices.getSelectedIndex() < 0) throw new IllegalArgumentException("Select an option.");
+                if (choices.getSelectedIndex() < 0) {
+                    throw new IllegalArgumentException("Select an option.");
+                }
                 value = Character.toString((char) ('A' + choices.getSelectedIndex()));
             }
-            if (value.isBlank()) throw new IllegalArgumentException("Enter an answer.");
+            if (value.isBlank()) {
+                throw new IllegalArgumentException("Enter an answer.");
+            }
             StudyBackend.Result result = backend.submit(student, question.id(), value);
             used[index] = true;
             attempted++;
@@ -183,7 +202,9 @@ public final class TutorApp {
             next.setEnabled(true);
             if (!result.correct()) {
                 StringBuilder details = new StringBuilder();
-                for (String option : question.options()) details.append('\n').append(option);
+                for (String option : question.options()) {
+                    details.append('\n').append(option);
+                }
                 aiPrompt = "Explain this quiz mistake in a few sentences suitable for a beginner.\n"
                         + "Question: " + question.prompt() + details + "\nSubmitted answer: " + value
                         + "\nCorrect answer: " + result.correctAnswer();
@@ -203,7 +224,9 @@ public final class TutorApp {
 
                 @Override
                 protected void done() {
-                    if (aiPrompt != requested || !QuizPanel.this.isDisplayable()) return;
+                    if (aiPrompt != requested || !QuizPanel.this.isDisplayable()) {
+                        return;
+                    }
                     try {
                         explanation.setText(get());
                     } catch (InterruptedException failure) {
@@ -254,9 +277,9 @@ public final class TutorApp {
         JList<StudyBackend.Question> list = new JList<>(model);
         list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         DefaultListCellRenderer renderer = new DefaultListCellRenderer();
-        list.setCellRenderer((owner, item, index, selected, focused) ->
-                renderer.getListCellRendererComponent(owner, item == null ? "" :
-                        item.id() + " · " + item.topic() + " · " + item.prompt(), index, selected, focused));
+        list.setCellRenderer((owner, item, index, selected, focused)
+                -> renderer.getListCellRendererComponent(owner, item == null ? ""
+                        : item.id() + " · " + item.topic() + " · " + item.prompt(), index, selected, focused));
         refresh(model);
         page.add(new JScrollPane(list), BorderLayout.CENTER);
         JButton create = new JButton("Add");
@@ -318,11 +341,15 @@ public final class TutorApp {
                 String[] items = options.getText().isBlank() ? new String[0] : options.getText().strip().split("\\R");
                 for (int i = 0; i < items.length; i++) {
                     String option = items[i].strip().replaceFirst("^[A-Za-z]:\\s*", "");
-                    if (option.isBlank()) throw new IllegalArgumentException("Options cannot be blank.");
+                    if (option.isBlank()) {
+                        throw new IllegalArgumentException("Options cannot be blank.");
+                    }
                     items[i] = (char) ('A' + i) + ": " + option;
                 }
                 String correct = answer.getText().trim();
-                if (items.length > 0) correct = correct.toUpperCase(java.util.Locale.ROOT);
+                if (items.length > 0) {
+                    correct = correct.toUpperCase(java.util.Locale.ROOT);
+                }
                 backend.saveQuestion(session, existing == null ? null : existing.id(),
                         new StudyBackend.Question(id.getText().trim(), course.getText().trim(),
                                 topic.getText().trim(), number(points, "Points"), prompt.getText().trim(),
@@ -341,21 +368,32 @@ public final class TutorApp {
     }
 
     private static final class QuestionList extends AbstractListModel<StudyBackend.Question> {
+
         private StudyBackend.Question[] questions = new StudyBackend.Question[0];
 
         @Override
-        public int getSize() { return questions.length; }
+        public int getSize() {
+            return questions.length;
+        }
 
         @Override
-        public StudyBackend.Question getElementAt(int index) { return questions[index]; }
+        public StudyBackend.Question getElementAt(int index) {
+            return questions[index];
+        }
 
         void replace(StudyBackend.Question[] updated) {
             int oldSize = questions.length;
             questions = updated;
             int shared = Math.min(oldSize, updated.length);
-            if (shared > 0) fireContentsChanged(this, 0, shared - 1);
-            if (updated.length > oldSize) fireIntervalAdded(this, oldSize, updated.length - 1);
-            if (updated.length < oldSize) fireIntervalRemoved(this, updated.length, oldSize - 1);
+            if (shared > 0) {
+                fireContentsChanged(this, 0, shared - 1);
+            }
+            if (updated.length > oldSize) {
+                fireIntervalAdded(this, oldSize, updated.length - 1);
+            }
+            if (updated.length < oldSize) {
+                fireIntervalRemoved(this, updated.length, oldSize - 1);
+            }
         }
     }
 
@@ -416,6 +454,7 @@ public final class TutorApp {
 
     @FunctionalInterface
     private interface Action {
+
         void run() throws Exception;
     }
 }
