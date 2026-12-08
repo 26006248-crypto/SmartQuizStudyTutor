@@ -7,6 +7,7 @@ import java.awt.Font;
 import java.awt.GridLayout;
 import java.util.concurrent.ExecutionException;
 import javax.swing.*;
+import studyroom.StudyRoomPanel;
 
 public final class TutorApp {
 
