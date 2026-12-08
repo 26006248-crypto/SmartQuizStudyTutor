@@ -75,7 +75,6 @@ public final class TutorApp {
 
     tabs.addTab("Quiz", quiz);
     tabs.addTab("Study tracker", studyTracker());
-    tabs.addTab("Study Room", new StudyRoomPanel(session.name()));
 
      } else {
     tabs.addTab("Question bank", questionBank());
