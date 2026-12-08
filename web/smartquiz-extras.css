@@ -1,0 +1,88 @@
+/* SmartQuiz backend features that the reference design has no screen for
+   (exam timer, AI answers, mastery levels, forum bounties, instructor tools).
+   Uses only the reference design's tokens and shapes from styles.css. */
+
+/* routes that are new in this build share the paper and landscapes of their nearest reference screen */
+body[data-view="discussion"], body[data-view="dashboard"] { --paper: var(--sheet); }
+body[data-view="bank"], body[data-view="class"], body[data-view="register"] { --paper: #f6f5ee; }
+
+/* toast: error tone */
+#toast.error { background: var(--clay); }
+
+/* small busy spinner for buttons */
+.spinner { width: 15px; height: 15px; flex: none; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: sq-spin .7s linear infinite; }
+@keyframes sq-spin { to { transform: rotate(360deg); } }
+.loading-state { display: grid; place-items: center; min-height: 220px; color: var(--moss); }
+.loading-state .spinner { width: 26px; height: 26px; }
+
+/* extra pill tones, same family as .pill.mint / .pill.purple */
+.pill.oat { background: var(--oat); }
+.pill.clay { background: var(--clay); }
+.pill.dark { background: var(--moss); border-color: var(--moss); color: var(--white); }
+
+/* mastery levels (Mastered / Almost / Learning / Needs Practice / Weak) */
+.mastery-item.amber { --tone: #e2d6a6; }
+.mastery-item.weak { --tone: #e2bea9; }
+.mastery-item > div:first-child > span { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.mastery-item .pill { padding: 1px 7px; font-size: 12px; }
+.mastery-item .detail { color: var(--muted); font-size: 12px; margin-top: 3px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+.legend .pill { font-size: 12px; padding: 2px 7px; }
+
+/* quiz player additions */
+.quiz-footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 10px; }
+.quiz-footer .button-text { min-height: 34px; padding: 4px 6px; font-size: 14px; }
+.timer { font-variant-numeric: tabular-nums; }
+.answer-feedback .pill { margin-top: 6px; }
+.ai-answer { margin-top: 10px; padding: 10px 11px; border: var(--outline); border-radius: 9px; background: var(--white); }
+.ai-answer .pill { margin-bottom: 6px; }
+.ai-answer p { white-space: pre-wrap; font-size: 14px; color: var(--ink); }
+
+/* exam simulator form below a course callout */
+.exam-form { margin: -2px 0 12px; }
+.exam-form .form-row { align-items: end; }
+.callout-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
+/* saved notes + coverage */
+.row-actions { display: flex; gap: 6px; align-items: center; }
+.row-actions .icon-button { width: 31px; height: 31px; border-radius: 8px; }
+.coverage-list { display: grid; gap: 5px; padding: 2px 0 10px 41px; font-size: 13px; }
+.coverage-list div { display: flex; align-items: center; gap: 7px; }
+.coverage-list .count { margin-left: auto; color: var(--muted); }
+.note-meter { margin-top: 5px; height: 8px; }
+.upload-zone.busy { opacity: .65; cursor: progress; pointer-events: none; }
+
+/* preview editor */
+.preview-question .form-row.two, .form-row.two { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.preview-question .panel-heading .row-actions .pill { font-size: 12px; }
+
+/* discussion threads */
+.discussion-list summary .pill { margin-left: 4px; }
+.thread-body { white-space: pre-wrap; margin-top: 7px; font-size: 15px; }
+.reply-tools { display: flex; gap: 6px; align-items: center; margin-top: 4px; }
+.reply-tools .button { min-height: 30px; padding: 3px 9px; font-size: 13px; }
+.reply.helpful { border-left-color: var(--moss); }
+.reply p { white-space: pre-wrap; }
+
+/* reports */
+.report { white-space: pre-wrap; overflow-x: auto; margin: 0; padding: 12px; border: var(--outline); border-radius: 10px; background: #f4f8f1; font: 13px/1.5 ui-monospace, Consolas, monospace; }
+
+/* badges: progress under the description */
+.badge-card .meter { height: 8px; margin-bottom: 9px; }
+
+/* forms */
+input[type="range"] { width: 100%; accent-color: #638666; }
+.text-link { text-decoration: underline; text-underline-offset: 3px; font-weight: 700; }
+.demo-details + .demo-details { margin-top: 9px; }
+.button-danger { color: #8f4c40; }
+.button-danger:hover:not(:disabled) { background: #f6e5d9; }
+.stack-gap { display: grid; gap: 14px; }
+.course-row { display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: center; gap: 9px; }
+.course-row input[type="date"] { min-height: 36px; padding: 4px 8px; }
+.inline-form { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; }
+.inline-form label { flex: 1; min-width: 140px; }
+@media (max-width: 580px) {
+  .form-row.two { grid-template-columns: 1fr; }
+  .course-row { grid-template-columns: 1fr; }
+  .coverage-list { padding-left: 0; }
+}
