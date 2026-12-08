@@ -7,7 +7,6 @@ import java.awt.Font;
 import java.awt.GridLayout;
 import java.util.concurrent.ExecutionException;
 import javax.swing.*;
-import studyroom.StudyRoomPanel;
 
 public final class TutorApp {
 
@@ -76,7 +75,6 @@ public final class TutorApp {
 
     tabs.addTab("Quiz", quiz);
     tabs.addTab("Study tracker", studyTracker());
-    tabs.addTab("Study Room", new StudyRoomPanel());
 
      } else {
     tabs.addTab("Question bank", questionBank());

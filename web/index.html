@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f2f7ed">
+  <meta name="description" content="Practise with adaptive quizzes, turn lecture notes into questions, and grow a study streak with SmartQuiz.">
+  <title>SmartQuiz — Study at your pace</title>
+  <link rel="icon" type="image/svg+xml" href="assets/brand.svg">
+  <link rel="stylesheet" href="styles.css?v=studio-1">
+  <link rel="stylesheet" href="study-space.css?v=studio-2">
+  <link rel="stylesheet" href="smartquiz-extras.css?v=studio-2">
+  <script>
+    const root = document.documentElement;
+    const isHome = !location.hash.startsWith('#/') || location.hash === '#/';
+    if (!isHome) root.classList.add('workspace-entry');
+    if (isHome && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      root.classList.add('hero-opening');
+      setTimeout(() => {
+        if (!root.classList.contains('hero-opening-playing')) root.classList.remove('hero-opening');
+      }, 6500);
+    }
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div id="landing">
+    <header class="site-header">
+      <div class="site-nav wrap">
+        <a href="#" class="brand" aria-label="SmartQuiz home"><img src="assets/brand.svg" alt="" width="38" height="38"><span>SmartQuiz</span></a>
+        <div class="header-right">
+          <a class="button button-outline nav-button dashboard-link" href="#/dashboard" id="landing-dashboard" aria-label="Dashboard"><span data-icon="dashboard"></span><span class="dashboard-label">Dashboard</span></a>
+          <a class="button button-outline nav-button login-link" href="#/login" id="landing-login">Log in</a>
+          <button type="button" class="icon-button glass-open" popovertarget="glass-options" aria-label="Glass settings" title="Glass settings"><span data-icon="sliders"></span></button>
+        </div>
+      </div>
+    </header>
+    <main class="hero" id="main">
+      <div class="hero-world" aria-hidden="true">
+        <img class="hero-landscape" src="assets/alpine-meadow.webp" alt="" loading="lazy" fetchpriority="high" decoding="async">
+        <canvas class="hero-grass"></canvas>
+      </div>
+      <div class="hero-content">
+        <div class="hero-eyebrow"><span data-icon="sprout"></span> The study garden</div>
+        <div class="hero-title">
+          <h1 aria-label="SmartQuiz"><span>Smart</span><em>Quiz</em></h1>
+          <svg class="title-ribbon" viewBox="0 0 680 174" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+            <defs>
+              <linearGradient id="ribbon-material" x1="0" y1="0" x2="0.84" y2="0.72">
+                <stop stop-color="#42654f"/><stop offset=".35" stop-color="#faffd8"/><stop offset=".62" stop-color="#a8c983"/><stop offset="1" stop-color="#477e60"/>
+              </linearGradient>
+              <path id="ribbon-smart" pathLength="1" d="M-24 134 C43 149 97 133 104 86 C110 38 16 23 20 76 C24 126 153 140 208 99 S242 26 315 51 C351 63 378 99 409 81"/>
+              <path id="ribbon-quiz" pathLength="1" d="M362 114 C408 145 473 136 479 81 C484 37 432 46 449 88 C469 138 557 123 585 80 S647 26 673 51 C707 84 613 133 635 155 C648 172 686 156 709 134"/>
+            </defs>
+            <g class="ribbon-thread ribbon-thread-smart"><use href="#ribbon-smart"/><use class="ribbon-thread-glint" href="#ribbon-smart"/></g>
+            <g class="ribbon-thread ribbon-thread-quiz"><use href="#ribbon-quiz"/><use class="ribbon-thread-glint" href="#ribbon-quiz"/></g>
+          </svg>
+        </div>
+        <p>Turn your notes into quizzes, sharpen your skills, and keep a study streak with friends.</p>
+        <div class="hero-actions">
+          <a class="button button-primary play-start" href="#/quizzes"><span data-icon="play"></span> Play quizzes</a>
+          <a class="button button-text" href="#/quiz/demo">Try a quick demo</a>
+        </div>
+      </div>
+    </main>
+  </div>
+  <div id="workspace" hidden>
+    <header class="workspace-header" id="workspace-header"></header>
+    <aside class="sidebar" id="sidebar" aria-label="Study tools"></aside>
+    <main class="workspace-main" id="workspace-main" tabindex="-1"></main>
+  </div>
+  <nav class="arcade-dock" id="arcade-dock" aria-label="SmartQuiz navigation"></nav>
+  <section id="glass-options" class="glass-panel" popover="auto" aria-labelledby="glass-title" hidden>
+    <div class="glass-panel-heading">
+      <h2 id="glass-title">Glass settings</h2>
+      <button type="button" class="icon-button glass-close" popovertarget="glass-options" popovertargetaction="hide" aria-label="Close glass settings"><span data-icon="x"></span></button>
+    </div>
+    <div class="glass-value"><label for="glass-transparency">Transparency</label><output for="glass-transparency" id="glass-percentage">62%</output></div>
+    <input id="glass-transparency" class="glass-range" type="range" min="0" max="100" step="1" value="62">
+  </section>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <template id="sheep-template">
+    <button class="sheep-guide" type="button" aria-label="Say hello to the sheep" data-mood="calm">
+      <img class="sheep-art" src="assets/login-sheep-portrait.webp" width="640" height="800" alt="">
+      <span class="sheep-face" aria-hidden="true">
+        <span class="sheep-eye eye-left"><i></i></span><span class="sheep-eye eye-right"><i></i></span>
+        <span class="sheep-lid lid-left"></span><span class="sheep-lid lid-right"></span>
+        <span class="sheep-mouth"></span>
+      </span>
+      <span class="sheep-greeting" aria-hidden="true" data-icon="sparkles"></span>
+    </button>
+  </template>
+  <script type="module" src="app.js?v=studio-2"></script>
+  <script type="module" src="alpine-motion.js?v=studio-2"></script>
+  <script type="module" src="meadow-motion.js?v=ribbon-1"></script>
+</body>
+</html>

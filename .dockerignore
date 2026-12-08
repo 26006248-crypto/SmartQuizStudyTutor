@@ -1,0 +1,19 @@
+# Only src/ and web/ are needed to build the image. Keep secrets, local data and extras out.
+config.txt
+**/config.txt
+.git
+.gitignore
+.claude
+build
+dist
+backup
+data
+logs
+**/*.log
+**/ai_log.txt
+**/*.tmp
+**/*.class
+nbproject
+member4
+tests
+*.zip

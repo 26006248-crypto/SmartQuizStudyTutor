@@ -2,5 +2,10 @@ config.txt
 /build/
 /dist/
 /nbproject/private/
+/backup/
+/data/
+/logs/
+*.log
+ai_log.txt
+*.tmp
 *.class
-
