@@ -2,6 +2,7 @@
    Markup and class names follow the SmartQuiz reference design (styles.css);
    every screen reads and writes real data through the Java backend's JSON API (see API.md). */
 import { icon, paintIcons } from './icons.js';
+import { sound } from './sound.js';
 import { dayKey, formatDay, monthDays, moveDay, moveMonth, startOfMonth, startOfWeek, trendSegments } from './study-data.js';
 
 // ================================================================== setup
@@ -856,6 +857,7 @@ async function viewQuiz(ctx, sessionId) {
     if (!r.question || r.finished) { await finish(session.answered ? '' : 'No questions were available.'); return; }
     current = r.question; chosen = ''; confidence = 0; feedback = null; aiHtml = '';
     render();
+    if (ctx.alive()) sound.setScene('focus');   // answering has started (practice and exam)
     const h2 = main.querySelector('.question-panel h2');
     if (h2) { h2.setAttribute('tabindex', '-1'); h2.focus({ preventScroll: true }); }
   }
@@ -874,6 +876,10 @@ async function viewQuiz(ctx, sessionId) {
         }
         feedback = r;
         render();
+        // Once, when the confirmed result is on screen. Exams return above, so their results stay silent.
+        if (ctx.alive() && main.querySelector('.answer-feedback')) {
+          if (r.correct) sound.correct(); else sound.wrong();
+        }
         const box = main.querySelector('.answer-feedback');
         if (box) { box.setAttribute('tabindex', '-1'); box.focus({ preventScroll: true }); }
       } catch (err) {
@@ -1770,7 +1776,7 @@ async function viewSettings(ctx) {
     busy(pf.querySelector('button'), () => api('POST', '/profile', { userId: user.userId, ...f, year: Number(f.year), semester: Number(f.semester) })
       .then(r => { setUser(r.user); renderShell('settings'); announce('Profile saved.'); }).catch(err => announce(err.message, true)));
   });
-  const pw = main.querySelector('#password-form');
+  const pw =main.querySelector('#password-form');
   if (pw) pw.addEventListener('submit', event => {
     event.preventDefault();
     const f = Object.fromEntries(new FormData(pw));
@@ -1952,7 +1958,8 @@ function renderShell(active) {
       <div class="header-right">
         <button class="button button-outline workspace-menu" type="button" data-action="open-menu" aria-controls="sidebar" aria-expanded="false">${icon('menu', 18)} <span>Tools</span></button>
         ${user ? `<a class="profile-link" href="#/settings" aria-label="Profile settings"><span class="avatar">${letterOf(user.name)}</span><strong>${esc(firstName(user.name))}</strong></a>` : link('login', 'Log in')}
-        <button type="button" class="icon-button glass-open" popovertarget="glass-options" aria-label="Glass settings" title="Glass settings">${icon('sliders', 19)}</button>
+        ${sound.toggleButton()}
+        <button type="button" class="icon-button glass-open" popovertarget="glass-options" aria-label="Glass and sound settings" title="Glass and sound settings">${icon('sliders', 19)}</button>
       </div>
     </div>`;
 }
@@ -2020,6 +2027,7 @@ async function rerender(force = false) {
     document.querySelector('.skip-link').href = '#main';
     updateLanding();
     renderDock('');
+    sound.setScene('calm');
     if (fromWorkspace) {
       scrollTo({ top: 0, behavior: 'instant' });
       document.querySelector('.hero h1').setAttribute('tabindex', '-1');
@@ -2039,6 +2047,8 @@ async function rerender(force = false) {
   workspace.hidden = false;
   document.body.dataset.view = pageName === 'play' ? 'quiz' : pageName;
   document.querySelector('.skip-link').href = '#workspace-main';
+  // Normal pages share one piece; the quiz player switches to the focus piece once a question is on screen.
+  if (pageName !== 'quiz') sound.setScene('calm');
   const routeChanged = raw !== lastRoute;
   if (routeChanged || force) {
     renderShell(pageName);

@@ -9,10 +9,29 @@ actions.addEventListener('animationend', event => {
 hero.addEventListener('focusin', finishOpening, { once: true });
 window.addEventListener('hashchange', finishOpening, { once: true });
 
+// The title waits while the sound welcome screen is up (sound.js removes "sound-gate" when the visitor enters).
+const gateOpen = () => new Promise(resolve => {
+  if (!root.classList.contains('sound-gate')) return resolve();
+  const watch = new MutationObserver(() => {
+    if (!root.classList.contains('sound-gate')) { watch.disconnect(); resolve(); }
+  });
+  watch.observe(root, { attributes: true, attributeFilter: ['class'] });
+});
+
 if (root.classList.contains('hero-opening')) {
-  Promise.all([hero.querySelector('.hero-landscape').decode(), document.fonts?.ready]).then(() => {
+  // decode() can reject while the page waits behind the welcome screen (for example after a resize);
+  // the image still loads, so the opening plays anyway.
+  const landscape = hero.querySelector('.hero-landscape');
+  const ready = landscape.decode().catch(() => (landscape.complete ? null : new Promise(done => {
+    landscape.addEventListener('load', done, { once: true });
+    landscape.addEventListener('error', done, { once: true });
+  })));
+  Promise.all([ready, document.fonts?.ready, gateOpen()]).then(() => {
     if (root.classList.contains('hero-opening')) root.classList.add('hero-opening-playing');
   }, finishOpening);
+  gateOpen().then(() => setTimeout(() => {
+    if (!root.classList.contains('hero-opening-playing')) finishOpening();   // safety net, as in index.html
+  }, 6500));
 }
 
 const canvas = hero.querySelector('.hero-grass');

@@ -36,6 +36,8 @@ const paths = {
   trash: '<path d="M4 7h16M10 7V4.5h4V7M6.5 7l1 13h9l1-13M10 11v5m4-5v5"/>',
   download: '<path d="M4 16v4h16v-4m-8-12v12m-5-5 5 5 5-5"/>',
   logout: '<path d="M10 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H10m4-12 4 4-4 4m4-4H9"/>',
+  volume: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4Z"/><path d="M15.5 9.2a4 4 0 0 1 0 5.6M18 6.7a7.5 7.5 0 0 1 0 10.6"/>',
+  'volume-off': '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4Z"/><path d="m16 9.5 5 5m0-5-5 5"/>',
   bank: '<path d="M3 9.5 12 4l9 5.5M5 10.5v7m4.7-7v7m4.6-7v7M19 10.5v7M3 20h18"/>',
 };
 
