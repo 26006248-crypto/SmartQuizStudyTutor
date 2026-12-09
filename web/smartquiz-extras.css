@@ -86,3 +86,9 @@ input[type="range"] { width: 100%; accent-color: #638666; }
   .course-row { grid-template-columns: 1fr; }
   .coverage-list { padding-left: 0; }
 }
+
+/* Google sign-in button and the "or" divider on Log in / Join */
+.google-slot { margin: 14px 0 4px; }
+.google-slot #google-button { min-height: 44px; }
+.auth-divider { display: flex; align-items: center; gap: 12px; margin: 14px 0 6px; color: var(--muted, #6b7468); font-size: .86rem; }
+.auth-divider::before, .auth-divider::after { content: ""; flex: 1; height: 1px; background: currentColor; opacity: .25; }

@@ -4,6 +4,7 @@ import ai.AIServiceException;
 import ai.AITutor;
 import ai.GeneratedQuiz;
 import java.io.IOException;
+import model.AuthenticationException;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -70,19 +71,128 @@ public class LearningHub {
         return manager.findUser(userId);
     }
 
-    /** Creates a new student account with a full profile. */
+    /** The user with this ID, or null (no exception). Used to decide whether a request needs a login token. */
+    public synchronized User findUserOrNull(String userId) {
+        if (isBlank(userId)) return null;
+        try {
+            return manager.findUser(userId);
+        } catch (RecordNotFoundException missing) {
+            return null;
+        }
+    }
+
+    /**
+     * Password login with a user ID or email. Accounts with a password need the right one; accounts
+     * linked to Google must use Google; older demo accounts without either open with the ID alone.
+     */
+    public synchronized User authenticate(String idOrEmail, String password)
+            throws InvalidInputException, RecordNotFoundException, AuthenticationException {
+        requireText(idOrEmail, "User ID or email");
+        User user;
+        if (idOrEmail.indexOf('@') > 0) {
+            user = manager.findUserByEmail(idOrEmail);
+            if (user == null) throw new RecordNotFoundException("No account uses the email " + idOrEmail.trim() + ".");
+        } else {
+            user = manager.findUser(idOrEmail);
+        }
+        if (user.hasPassword()) {
+            if (isBlank(password)) throw new AuthenticationException("Enter your password.");
+            if (!PasswordHasher.verify(password, user.getPasswordHash())) {
+                throw new AuthenticationException("Wrong user ID / email or password.");
+            }
+        } else if (!user.getGoogleId().isEmpty()) {
+            throw new AuthenticationException("This account signs in with Google. Use the \"Sign in with Google\" button.");
+        }
+        return user;
+    }
+
+    /** Creates a new student account with a full profile (no password: an open demo-style account). */
     public synchronized Student registerStudent(String userId, String name, String matric, String faculty,
                                                 String programme, int year, int semester)
             throws InvalidInputException, DuplicateRecordException, StorageFullException, IOException {
+        return registerStudent(userId, name, matric, faculty, programme, year, semester, "", "");
+    }
+
+    /** Creates a new student account; with a password the account can only be opened with it. */
+    public synchronized Student registerStudent(String userId, String name, String matric, String faculty,
+                                                String programme, int year, int semester, String email, String password)
+            throws InvalidInputException, DuplicateRecordException, StorageFullException, IOException {
+        if (!isBlank(password)) PasswordHasher.checkRules(password);
         Student student;
         try {
             student = new Student(userId, name, matric, faculty, programme, year, semester);
+            student.setEmail(email);
         } catch (IllegalArgumentException invalid) {
             throw new InvalidInputException(invalid.getMessage());
         }
+        if (!student.getEmail().isEmpty() && manager.findUserByEmail(student.getEmail()) != null) {
+            throw new DuplicateRecordException("The email " + student.getEmail() + " is already used by another account.");
+        }
+        if (!isBlank(password)) student.setPasswordHash(PasswordHasher.hash(password));
         manager.addUser(student);
         store.saveUsers(manager);
         return student;
+    }
+
+    /** True when this Google account already has a SmartQuiz account. */
+    public synchronized boolean hasGoogleAccount(String googleId) {
+        return manager.findUserByGoogleId(googleId) != null;
+    }
+
+    /**
+     * Google sign-in (the ID token was already checked with Google by the API layer). Returns the
+     * linked account, or creates a new student account (ID G00001, G00002, ...) on the first visit.
+     * An email that already belongs to another account is not linked automatically, so nobody can
+     * take over an account by registering someone else's email first.
+     */
+    public synchronized User googleSignIn(String googleId, String email, String name)
+            throws InvalidInputException, AuthenticationException, DuplicateRecordException,
+            StorageFullException, IOException {
+        requireText(googleId, "Google account");
+        User linked = manager.findUserByGoogleId(googleId);
+        if (linked != null) return linked;
+        if (manager.findUserByEmail(email) != null) {
+            throw new AuthenticationException("An account with " + email
+                    + " already exists. Log in with your user ID and password instead.");
+        }
+        String userId = null;
+        for (int n = 1; n <= 99999 && userId == null; n++) {
+            String candidate = String.format("G%05d", n);
+            if (manager.isUserIdFree(candidate)) userId = candidate;
+        }
+        if (userId == null) throw new StorageFullException("No free user IDs left for Google accounts.");
+        String displayName = isBlank(name) ? email.substring(0, Math.max(1, email.indexOf('@'))) : name;
+        Student student;
+        try {
+            student = new Student(userId, displayName);
+            student.setEmail(email);
+        } catch (IllegalArgumentException invalid) {
+            throw new InvalidInputException(invalid.getMessage());
+        }
+        student.setGoogleId(googleId);
+        manager.addUser(student);
+        store.saveUsers(manager);
+        return student;
+    }
+
+    /**
+     * Sets or changes a password. Needs the current password when one is set. Open demo accounts
+     * (no password, no Google) cannot get one, so nobody can lock the shared demo accounts.
+     */
+    public synchronized User setPassword(String userId, String currentPassword, String newPassword)
+            throws InvalidInputException, RecordNotFoundException, AuthenticationException, IOException {
+        requireText(userId, "User ID");
+        User user = manager.findUser(userId);
+        if (!user.hasCredentials()) {
+            throw new InvalidInputException("Shared demo accounts cannot have a password. Create your own account instead.");
+        }
+        if (user.hasPassword() && !PasswordHasher.verify(currentPassword == null ? "" : currentPassword, user.getPasswordHash())) {
+            throw new AuthenticationException("Your current password is wrong.");
+        }
+        PasswordHasher.checkRules(newPassword);
+        user.setPasswordHash(PasswordHasher.hash(newPassword));
+        store.saveUsers(manager);
+        return user;
     }
 
     /** Updates a student's profile; blank text fields keep their old value. */

@@ -1,17 +1,22 @@
 # HTTP API
 
-Base URL: `http://localhost:8080/api`. Start it with `--server` or with main menu option 3. It listens on 127.0.0.1 only.
+Base URL: `http://localhost:8080/api`. Start it with `--server` or with main menu option 3. It listens on 127.0.0.1 only, unless `--host=0.0.0.0` is given (Docker / Render).
 
 The same server serves the web app from `web/` at `http://localhost:8080/` (GET/HEAD only, change the folder with `--web=`). Each answer returned by `/quiz/session`, `/quiz/finish` and `/mistakes` also carries `prompt`, `correctAnswer` and `explanation`. A deleted question shows as "(question deleted)". While an exam runs, `/quiz/session` still returns `answers:[]`.
 Request and response bodies are JSON. A success looks like `{"ok":true,...}` and a failure looks like `{"ok":false,"error":"..."}`.
-Status codes: 400 for invalid input, 403 when the action isn't allowed, 404 when something isn't found, 409 for a duplicate, and 503 when the AI is offline (the response then also includes `"aiOffline":true`).
+Status codes: 400 for invalid input, 401 when the login is wrong or missing, 403 when the action isn't allowed, 404 when something isn't found, 409 for a duplicate, and 503 when the AI is offline (the response then also includes `"aiOffline":true`).
 CORS allows `http://localhost:*`, `http://127.0.0.1:*`, pages opened from a file, and the optional `ALLOWED_ORIGIN` from `config.txt`.
+
+**Login tokens.** `/login`, `/register` and `/auth/google` return a `token`. Send it as `Authorization: Bearer <token>`. A request that names a protected account in `userId`, `studentId` or `instructorId` is refused with 401 unless the token belongs to that same account. A protected account is one with a password or a Google link. The shared demo accounts (no password, no Google) still work without a token. Tokens are HMAC-SHA256 signed and last 30 days. Set `SESSION_SECRET` (32+ characters) so they stay valid after a restart.
 
 | Method | Path | Body / query | Notes |
 |---|---|---|---|
 | GET | `/health` | – | Also reports `aiConfigured` |
-| POST | `/login` | `{userId}` | Returns the user and profile |
-| POST | `/register` | `{userId,name,matric,faculty,programme,year,semester}` | New student |
+| POST | `/login` | `{userId, password?}` | `userId` may also be the email. Returns `user` + `token`. A protected account needs the right password (401 otherwise). An account that only has Google must use Google |
+| POST | `/register` | `{userId,name,matric,faculty,programme,year,semester,email?,password?}` | New student. Password: 8–72 characters with a letter and a number. The web form always sends one. Duplicate email → 409 |
+| GET | `/auth/config` | – | `{googleClientId}` (blank when Google sign-in is off) |
+| POST | `/auth/google` | `{credential}` | The Google ID token from the Sign in with Google button. The server checks it with Google (`aud`, `iss`, `exp`, verified email). It then returns the linked account, or creates a student `G00001`, `G00002`, … (`isNew:true`). An email already used by a password account is not linked automatically → 401 |
+| PUT | `/profile/password` | `{userId,currentPassword?,newPassword}` | Change a password, or add one to a Google account. Demo accounts cannot get a password (400) |
 | GET | `/profile` | `?userId=` | |
 | POST/PUT | `/profile` | `{userId, name?, matric?, faculty?, programme?, year?, semester?}` | Blank or missing fields keep their value |
 | GET | `/courses` | `?studentId=` | My Courses |

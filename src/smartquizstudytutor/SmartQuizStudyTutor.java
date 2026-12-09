@@ -4,6 +4,9 @@ import ai.AIHelper;
 import ai.AITutor;
 import app.ApiServer;
 import app.ConsoleMenu;
+import app.GoogleVerifier;
+import service.SessionTokens;
+import storage.GitHubBackup;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -44,6 +47,9 @@ public class SmartQuizStudyTutor {
             else if (arg.startsWith("--data=")) dataFolder = Path.of(arg.substring(7));
             else if (arg.startsWith("--config=")) config = Path.of(arg.substring(9));
         }
+        // Optional GitHub backup of the data files (for hosts that wipe the disk, e.g. Render's free plan).
+        GitHubBackup backup = GitHubBackup.fromEnvironment();
+        if (backup != null) backup.restore(dataFolder);
         LearningHub hub;
         try {
             DataStore store = new DataStore(dataFolder);
@@ -53,6 +59,12 @@ public class SmartQuizStudyTutor {
             if (store.getSkippedLines() > 0) {
                 System.out.println("Warning: " + store.getSkippedLines() + " damaged line(s) in the data files were skipped.");
             }
+            if (backup != null) {
+                store.setBackup(backup);
+                if (backup.isPushAllowed() && backup.getRestoredFiles() == 0) backup.markAllDirty(DataStore.DATA_FILES);   // first run: upload the new files
+                backup.start();
+                Runtime.getRuntime().addShutdownHook(new Thread(backup::stop));
+            }
         } catch (IOException failure) {
             System.out.println("Could not open the data folder " + dataFolder.toAbsolutePath() + ": " + failure.getMessage());
             return;
@@ -60,6 +72,11 @@ public class SmartQuizStudyTutor {
         ApiServer api = new ApiServer(hub, port, readSetting(config, "ALLOWED_ORIGIN"));
         api.setWebFolder(web);
         api.setHost(host);
+        SessionTokens tokens = new SessionTokens(System.getenv("SESSION_SECRET"));
+        if (!tokens.isPersistent()) {
+            System.out.println("Note: SESSION_SECRET is not set, so users must log in again after each restart.");
+        }
+        api.setAuth(tokens, new GoogleVerifier(System.getenv("GOOGLE_CLIENT_ID")));
         if (serverOnly) {
             try {
                 api.start();
