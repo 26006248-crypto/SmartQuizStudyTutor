@@ -59,6 +59,27 @@ public class QuizManager {
         return users[index];
     }
 
+    /** Linear search by login email (case-insensitive); null when nobody uses it. */
+    public User findUserByEmail(String email) {
+        if (email == null || email.trim().isEmpty()) return null;
+        for (int i = 0; i < userCount; i++) {
+            if (users[i].getEmail().equalsIgnoreCase(email.trim())) return users[i];
+        }
+        return null;
+    }
+
+    /** Linear search by Google account ID; null when no account is linked to it. */
+    public User findUserByGoogleId(String googleId) {
+        if (googleId == null || googleId.trim().isEmpty()) return null;
+        for (int i = 0; i < userCount; i++) {
+            if (users[i].getGoogleId().equals(googleId.trim())) return users[i];
+        }
+        return null;
+    }
+
+    /** True when the ID is free (used to create IDs for Google sign-ups). */
+    public boolean isUserIdFree(String userId) { return findUserIndex(userId) < 0; }
+
     private int findUserIndex(String userId) {
         if (userId == null) return -1;
         for (int i = 0; i < userCount; i++) {

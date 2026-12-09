@@ -13,6 +13,7 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import model.AuthenticationException;
 import model.Course;
 import model.DuplicateRecordException;
 import model.Instructor;
@@ -39,6 +40,7 @@ import service.FriendSpark;
 import service.LearningHub;
 import service.MistakePattern;
 import service.PdfTextExtractor;
+import service.SessionTokens;
 import service.StudentDashboard;
 import service.StudyBuddy;
 import service.TimelineDay;
@@ -57,6 +59,8 @@ public class ApiServer {
     private final int port;
     private final String extraAllowedOrigin;
     private String host = "127.0.0.1";
+    private SessionTokens tokens = new SessionTokens(null);
+    private GoogleVerifier google = new GoogleVerifier("");
     private HttpServer server;
     private ExecutorService workers;
 
@@ -103,6 +107,12 @@ public class ApiServer {
     }
 
     public String getHost() { return host; }
+
+    /** Login token signer (SESSION_SECRET) and Google client ID (GOOGLE_CLIENT_ID). Call before start(). */
+    public void setAuth(SessionTokens tokens, GoogleVerifier google) {
+        if (tokens != null) this.tokens = tokens;
+        if (google != null) this.google = google;
+    }
 
     /** Folder whose files are served at http://localhost:PORT/ (the web interface). Default: "web". */
     public void setWebFolder(java.nio.file.Path folder) {
@@ -182,12 +192,15 @@ public class ApiServer {
             String path = exchange.getRequestURI().getPath();
             if (path.endsWith("/") && path.length() > 5) path = path.substring(0, path.length() - 1);
             String query = exchange.getRequestURI().getRawQuery();
+            String sessionUser = tokens.verify(bearerToken(exchange));
             if (method.equals("POST") && path.equals("/api/notes/extract-pdf")) {
+                checkAccess(path, query, null, sessionUser);
                 send(exchange, 200, extractPdf(exchange, query));   // raw PDF bytes, not JSON
                 return;
             }
             Json.Body body = method.equals("POST") || method.equals("PUT")
                     ? Json.parse(readBody(exchange)) : Json.parse("");
+            checkAccess(path, query, body, sessionUser);
             String result = route(method, path, query, body);
             if (result == null) {
                 send(exchange, 404, error("No endpoint " + method + " " + path + ". See API.md."));
@@ -196,6 +209,8 @@ public class ApiServer {
             }
         } catch (InvalidInputException | IllegalArgumentException bad) {
             send(exchange, 400, error(bad.getMessage()));
+        } catch (AuthenticationException notLoggedIn) {
+            send(exchange, 401, error(notLoggedIn.getMessage()));
         } catch (PermissionDeniedException denied) {
             send(exchange, 403, error(denied.getMessage()));
         } catch (RecordNotFoundException missing) {
@@ -215,17 +230,69 @@ public class ApiServer {
         }
     }
 
+    // ------------------------------------------------------------- login tokens
+
+    private static final String[] PUBLIC_PATHS = {
+            "/api/health", "/api/login", "/api/register", "/api/auth/config", "/api/auth/google"};
+    private static final String[] ACTOR_FIELDS = {"userId", "studentId", "instructorId"};
+
+    private static String bearerToken(HttpExchange exchange) {
+        String header = exchange.getRequestHeaders().getFirst("Authorization");
+        if (header == null || !header.regionMatches(true, 0, "Bearer ", 0, 7)) return null;
+        return header.substring(7).trim();
+    }
+
+    /**
+     * A request that acts as a protected account (one with a password or Google sign-in) must carry
+     * that account's login token. Open demo accounts (S001, I001, ...) still work without one.
+     */
+    private void checkAccess(String path, String query, Json.Body body, String sessionUser) throws AuthenticationException {
+        for (String open : PUBLIC_PATHS) if (open.equals(path)) return;
+        for (String field : ACTOR_FIELDS) {
+            requireSession(param(query, field), sessionUser);
+            if (body != null) requireSession(body.get(field), sessionUser);
+        }
+    }
+
+    private void requireSession(String actingId, String sessionUser) throws AuthenticationException {
+        if (actingId == null || actingId.isBlank()) return;
+        User acting = hub.findUserOrNull(actingId);
+        if (acting == null || !acting.hasCredentials()) return;
+        if (sessionUser == null) throw new AuthenticationException("Please log in again to continue.");
+        if (!sessionUser.equalsIgnoreCase(acting.getUserId())) {
+            throw new AuthenticationException("You are logged in as a different user.");
+        }
+    }
+
+    private String withToken(User user) {
+        return ok().raw("user", userJson(user)).put("token", tokens.issue(user.getUserId())).toString();
+    }
+
     private String route(String method, String path, String query, Json.Body b) throws Exception {
         switch (method + " " + path) {
             case "GET /api/health":
                 return ok().put("service", "SmartQuiz - UM Learning Hub").put("aiConfigured", hub.isAiConfigured()).toString();
 
-            // ---- accounts
+            // ---- accounts (password login, registration, Google sign-in)
             case "POST /api/login":
-                return ok().raw("user", userJson(hub.login(b.get("userId")))).toString();
+                return withToken(hub.authenticate(b.get("userId").isBlank() ? b.get("email") : b.get("userId"),
+                        b.get("password")));
             case "POST /api/register":
-                return ok().raw("user", userJson(hub.registerStudent(b.get("userId"), b.get("name"), b.get("matric"),
-                        b.get("faculty"), b.get("programme"), b.getInt("year", 1), b.getInt("semester", 1)))).toString();
+                return withToken(hub.registerStudent(b.get("userId"), b.get("name"), b.get("matric"),
+                        b.get("faculty"), b.get("programme"), b.getInt("year", 1), b.getInt("semester", 1),
+                        b.get("email"), b.get("password")));
+            case "GET /api/auth/config":
+                return ok().put("googleClientId", google.getClientId()).toString();
+            case "POST /api/auth/google": {
+                String[] account = google.verify(b.get("credential"));
+                boolean isNew = !hub.hasGoogleAccount(account[0]);
+                User user = hub.googleSignIn(account[0], account[1], account[2]);
+                return ok().raw("user", userJson(user)).put("token", tokens.issue(user.getUserId()))
+                        .put("isNew", isNew).toString();
+            }
+            case "PUT /api/profile/password":
+                return ok().raw("user", userJson(hub.setPassword(b.get("userId"), b.get("currentPassword"),
+                        b.get("newPassword")))).toString();
             case "GET /api/profile":
                 return ok().raw("user", userJson(hub.login(param(query, "userId")))).toString();
             case "POST /api/profile":
@@ -550,7 +617,9 @@ public class ApiServer {
 
     private static String userJson(User user) {
         Json.Obj o = new Json.Obj().put("userId", user.getUserId()).put("name", user.getName())
-                .put("role", user.getRole()).put("summary", user.getRoleSummary()).put("bio", user.getBio());
+                .put("role", user.getRole()).put("summary", user.getRoleSummary()).put("bio", user.getBio())
+                .put("email", user.getEmail()).put("hasPassword", user.hasPassword())
+                .put("google", !user.getGoogleId().isEmpty());   // never the hash or the Google ID itself
         if (user instanceof Student) {
             Student s = (Student) user;
             o.put("matric", s.getMatricNumber()).put("faculty", s.getFaculty()).put("programme", s.getProgramme())
@@ -770,7 +839,7 @@ public class ApiServer {
             headers.set("Vary", "Origin");
         }
         headers.set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-        headers.set("Access-Control-Allow-Headers", "Content-Type");
+        headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
         headers.set("Access-Control-Max-Age", "600");
     }
 

@@ -21,6 +21,7 @@ const landingDashboard = document.querySelector('#landing-dashboard');
 
 let user = null;
 try { user = JSON.parse(localStorage.getItem('sq.user') || 'null'); } catch { user = null; }
+let authToken = localStorage.getItem('sq.token') || ''; // signed login token from the server (accounts with a password or Google)
 let aiConfigured = null;
 let renderToken = 0;
 let controller = null;
@@ -41,12 +42,14 @@ const typeLabel = t => ({ MCQ: 'Multiple choice', TF: 'True or false', SHORT: 'S
 const confidenceNumber = label => (/not sure/i.test(label) ? 1 : /very/i.test(label) ? 3 : 2);
 
 // ================================================================== API
+const authHeaders = (extra = {}) => (authToken ? { ...extra, Authorization: 'Bearer ' + authToken } : extra);
+
 async function api(method, path, body) {
   let res;
   try {
     res = await fetch(API_BASE + path, {
       method,
-      headers: body ? { 'Content-Type': 'application/json' } : {},
+      headers: authHeaders(body ? { 'Content-Type': 'application/json' } : {}),
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch {
@@ -54,21 +57,38 @@ async function api(method, path, body) {
     err.network = true;
     throw err;
   }
+  return readReply(res, path);
+}
+
+/** Shared reply handling: JSON errors become exceptions; an expired login sends the user back to Log in. */
+async function readReply(res, path) {
   let data = {};
   try { data = await res.json(); } catch { data = {}; }
   if (!res.ok || data.ok === false) {
     const err = new Error(data.error || `Request failed (HTTP ${res.status}).`);
     err.status = res.status;
     err.aiOffline = Boolean(data.aiOffline);
+    if (res.status === 401 && user && !/^\/(login|register|auth\/)/.test(path)) sessionExpired(err.message);
     throw err;
   }
   return data;
 }
 
-function setUser(next) {
-  user = next ? { userId: next.userId, name: next.name, role: next.role, bio: next.bio || '' } : null;
+function sessionExpired(message) {
+  const back = location.hash.replace(/^#\//, '');
+  setUser(null);
+  announce(message || 'Please log in again.', true);
+  location.hash = '#/login' + (back && !back.startsWith('login') ? qs({ next: back }) : '');
+}
+
+function setUser(next, token) {
+  user = next ? { userId: next.userId, name: next.name, role: next.role, bio: next.bio || '', email: next.email || '',
+    hasPassword: Boolean(next.hasPassword), google: Boolean(next.google) } : null;
+  if (token !== undefined || !user) authToken = user ? token || '' : '';
   if (user) localStorage.setItem('sq.user', JSON.stringify(user));
   else localStorage.removeItem('sq.user');
+  if (authToken) localStorage.setItem('sq.token', authToken);
+  else localStorage.removeItem('sq.token');
   updateLanding();
 }
 
@@ -186,19 +206,22 @@ async function viewLogin(ctx) {
   const content = user ? `
     <h1>Welcome back.</h1><p>You’re signed in as ${esc(user.name)} (${esc(user.userId)}).</p>
     <div class="login-actions">${link(homeRoute(), 'Open dashboard', 'dashboard', 'primary')}<button class="button button-outline" type="button" data-action="sign-out">Log out</button></div>` : `
-    <h1>Log in</h1><p>Use your user ID to open your study space.</p>
-    <form class="login-form form-stack" id="login-form" autocomplete="off" novalidate>
-      <label for="login-id">User ID</label>
-      <div class="login-field">${icon('people', 18)}<input id="login-id" name="userId" placeholder="e.g. S001 or your matric number" autocomplete="username" maxlength="40" required></div>
+    <h1>Log in</h1><p>Use your user ID or email and your password, or continue with Google.</p>
+    <div class="google-slot" id="google-slot" hidden><div id="google-button"></div><p class="auth-divider"><span>or</span></p></div>
+    <form class="login-form form-stack" id="login-form" novalidate>
+      <label for="login-id">User ID or email</label>
+      <div class="login-field">${icon('people', 18)}<input id="login-id" name="userId" placeholder="e.g. your matric number or name@email.com" autocomplete="username" maxlength="120" required></div>
+      <label for="login-password">Password</label>
+      <div class="login-field">${icon('lock', 18)}<input id="login-password" name="password" type="password" placeholder="Leave empty for the demo accounts" autocomplete="current-password" maxlength="72"></div>
       <p class="login-error" id="login-error" role="status"></p>
       <button class="button button-primary login-submit" type="submit" data-busy="Logging in…">Log in</button>
     </form>
     <div class="demo-details">
-      <div><strong>Demo student</strong><span>Demo Student · no password needed</span><code>S001</code></div>
+      <div><strong>Demo student</strong><span>Shared demo · no password needed</span><code>S001</code></div>
       <button class="button button-outline" type="button" data-fill="S001">Fill details</button>
     </div>
     <div class="demo-details">
-      <div><strong>Demo instructor</strong><span>Demo Instructor</span><code>I001</code></div>
+      <div><strong>Demo instructor</strong><span>Shared demo · no password needed</span><code>I001</code></div>
       <button class="button button-outline" type="button" data-fill="I001">Fill details</button>
     </div>
     <p class="muted small spaced">New here? <a class="text-link" href="#/register">Create a student account</a></p>`;
@@ -208,33 +231,93 @@ async function viewLogin(ctx) {
     </section>`)) return;
   const form = main.querySelector('#login-form');
   if (!form) return;
+  const errorLine = main.querySelector('#login-error');
+  mountGoogleButton(ctx, 'signin_with', message => { errorLine.textContent = message; });
   main.addEventListener('click', event => {
     const fill = event.target.closest('[data-fill]');
-    if (fill) { form.elements.userId.value = fill.dataset.fill; form.elements.userId.focus({ preventScroll: true }); }
+    if (fill) {
+      form.elements.userId.value = fill.dataset.fill;
+      form.elements.password.value = '';
+      form.elements.userId.focus({ preventScroll: true });
+    }
   }, { signal: ctx.signal });
-  form.addEventListener('input', () => { main.querySelector('#login-error').textContent = ''; });
+  form.addEventListener('input', () => { errorLine.textContent = ''; });
   form.addEventListener('submit', event => {
     event.preventDefault();
     const id = form.elements.userId.value.trim();
-    if (!id) { main.querySelector('#login-error').textContent = 'Enter your user ID.'; return; }
+    if (!id) { errorLine.textContent = 'Enter your user ID or email.'; return; }
     busy(form.querySelector('[type=submit]'), async () => {
       try {
-        const r = await api('POST', '/login', { userId: id });
-        setUser(r.user);
-        announce('Welcome back, ' + firstName(r.user.name) + '!');
-        const next = ctx.query.get('next');
-        location.hash = '#/' + (next || homeRoute());
-      } catch (err) { main.querySelector('#login-error').textContent = err.message; }
+        const r = await api('POST', '/login', { userId: id, password: form.elements.password.value });
+        signedIn(r, ctx.query.get('next'));
+      } catch (err) { errorLine.textContent = err.message; }
     });
   });
+}
+
+/** After a successful login, registration or Google sign-in. */
+function signedIn(reply, next, message) {
+  setUser(reply.user, reply.token || '');
+  announce(message || 'Welcome back, ' + firstName(reply.user.name) + '!');
+  location.hash = '#/' + (next || homeRoute());
+}
+
+// ------------------------------------------------------------------ Google sign-in
+// The button only appears when the server has GOOGLE_CLIENT_ID set. Google's script returns a signed ID token;
+// the Java server checks it with Google before it trusts the email.
+let googleConfig = null;
+let googleScript = null;
+
+async function loadGoogle() {
+  if (googleConfig === null) {
+    try { googleConfig = (await api('GET', '/auth/config')).googleClientId || ''; } catch { googleConfig = ''; }
+  }
+  if (!googleConfig) return null;
+  if (!googleScript) {
+    googleScript = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://accounts.google.com/gsi/client';
+      script.async = true;
+      script.onload = () => resolve(window.google);
+      script.onerror = () => { googleScript = null; reject(new Error('Could not load Google sign-in.')); };
+      document.head.append(script);
+    });
+  }
+  return googleScript;
+}
+
+async function mountGoogleButton(ctx, text, showError) {
+  const slot = main.querySelector('#google-slot');
+  if (!slot) return;
+  let google;
+  try { google = await loadGoogle(); } catch (err) { showError(err.message); return; }
+  if (!google || ctx.signal.aborted || !slot.isConnected) return;
+  google.accounts.id.initialize({
+    client_id: googleConfig,
+    callback: async response => {
+      try {
+        const r = await api('POST', '/auth/google', { credential: response.credential });
+        if (r.isNew) signedIn(r, 'settings', 'Welcome, ' + firstName(r.user.name) + '! Add your matric number, faculty and programme here.');
+        else signedIn(r, ctx.query.get('next'));
+      } catch (err) { showError(err.message); }
+    },
+  });
+  slot.hidden = false;
+  google.accounts.id.renderButton(slot.querySelector('#google-button'),
+    { theme: 'outline', size: 'large', shape: 'pill', text, width: Math.min(360, slot.clientWidth || 360) });
 }
 
 async function viewRegister(ctx) {
   if (!paint(ctx, `${pageTitle('Join SmartQuiz', 'Create your student profile. Any faculty, programme, year or semester.')}
     <section class="panel" style="max-width:720px">
+      <div class="google-slot" id="google-slot" hidden><div id="google-button"></div><p class="auth-divider"><span>or sign up with a password</span></p></div>
       <form id="register-form" class="form-stack">
-        <div class="form-row two"><label>User ID<input name="userId" placeholder="e.g. your matric number" maxlength="40" required></label>
-          <label>Full name<input name="name" maxlength="80" required></label></div>
+        <div class="form-row two"><label>User ID<input name="userId" placeholder="e.g. your matric number" maxlength="40" autocomplete="username" required></label>
+          <label>Full name<input name="name" maxlength="80" autocomplete="name" required></label></div>
+        <label>Email<input name="email" type="email" maxlength="120" autocomplete="email" placeholder="you@siswa.um.edu.my" required></label>
+        <div class="form-row two"><label>Password<input name="password" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></label>
+          <label>Confirm password<input name="confirm" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></label></div>
+        <p class="muted small">At least 8 characters with a letter and a number. You can log in with your user ID or your email.</p>
         <div class="form-row two"><label>Matric number<input name="matric" maxlength="40" required></label>
           <label>Faculty<input name="faculty" placeholder="e.g. Faculty of Engineering" maxlength="80" required></label></div>
         <div class="form-row"><label>Programme<input name="programme" maxlength="80" required></label>
@@ -244,15 +327,18 @@ async function viewRegister(ctx) {
       </form>
     </section>`)) return;
   const form = main.querySelector('#register-form');
+  mountGoogleButton(ctx, 'signup_with', message => announce(message, true));
   form.addEventListener('submit', event => {
     event.preventDefault();
-    const f = Object.fromEntries(new FormData(form));
-    busy(form.querySelector('button'), async () => {
+    const { confirm: repeat, ...f } = Object.fromEntries(new FormData(form));
+    if (f.password !== repeat) { announce('The two passwords do not match.', true); form.elements.confirm.focus(); return; }
+    if (f.password.length < 8 || !/[A-Za-z]/.test(f.password) || !/\d/.test(f.password)) {
+      announce('Use at least 8 characters with a letter and a number.', true); form.elements.password.focus(); return;
+    }
+    busy(form.querySelector('button.button-primary'), async () => {
       try {
         const r = await api('POST', '/register', { ...f, year: Number(f.year), semester: Number(f.semester) });
-        setUser(r.user);
-        announce('Account created. Add your courses to get started.');
-        location.hash = '#/settings';
+        signedIn(r, 'settings', 'Account created. Add your courses to get started.');
       } catch (err) { announce(err.message, true); }
     });
   });
@@ -1051,14 +1137,12 @@ async function viewNotes(ctx) {
       let res;
       try {
         res = await fetch(API_BASE + '/notes/extract-pdf' + qs({ userId: user.userId }), {
-          method: 'POST', headers: { 'Content-Type': 'application/pdf' }, body: file,
+          method: 'POST', headers: authHeaders({ 'Content-Type': 'application/pdf' }), body: file,
         });
       } catch {
         throw new Error(`Can't reach the SmartQuiz server at ${API_BASE}. Start it with --server, then reload.`);
       }
-      let data = {};
-      try { data = await res.json(); } catch { data = {}; }
-      if (!res.ok || data.ok === false) throw new Error(data.error || `Could not read the PDF (HTTP ${res.status}).`);
+      const data = await readReply(res, '/notes/extract-pdf');
       if (!ctx.alive()) return;
       useImportedText(file, data.text, `Read ${data.pages} page${data.pages === 1 ? '' : 's'} from ${file.name}`
         + (data.truncated ? ' (cut to the first 20,000 characters)' : '') + '. Check the text before generating a quiz.');
@@ -1640,6 +1724,16 @@ async function viewSettings(ctx) {
         </form>` : `<p><strong>${esc(profile.name)}</strong></p><p class="muted">${esc(profile.summary || '')}</p>`}
         <div class="account-session"><span>Signed in as ${esc(user.userId)}</span><button class="button button-outline" type="button" data-action="sign-out">Log out</button></div>
       </section>
+      <section class="panel"><div class="panel-heading"><h2>Password &amp; sign-in</h2>${icon('lock', 19)}</div>
+        <p class="small">${profile.email ? 'Email: <strong>' + esc(profile.email) + '</strong>' : 'No email on this account.'}
+          ${profile.google ? '<span class="pill mint">Google linked</span>' : ''}</p>
+        ${profile.hasPassword || profile.google ? `<form id="password-form" class="form-stack spaced">
+          ${profile.hasPassword ? '<label>Current password<input name="currentPassword" type="password" autocomplete="current-password" maxlength="72" required></label>' : '<p class="muted small">Add a password to also log in with your user ID (' + esc(user.userId) + ') or email.</p>'}
+          <div class="form-row two"><label>New password<input name="newPassword" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></label>
+            <label>Confirm<input name="confirm" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></label></div>
+          <button class="button button-primary" data-busy="Saving…">${icon('check', 17)} ${profile.hasPassword ? 'Change password' : 'Add password'}</button>
+        </form>` : '<p class="muted small spaced">This is a shared demo account, so it has no password. Create your own account to keep your work private.</p>'}
+      </section>
       <section class="panel"><div class="panel-heading"><h2>Personal Bio</h2>${icon('notebook', 19)}</div>
         <form id="bio-form" class="form-stack"><label for="learning-bio">Bio or learning motto</label>
           <textarea id="learning-bio" name="bio" rows="5" maxlength="320" placeholder="My goal is to become a better version of myself, one lesson at a time.">${esc(profile.bio || '')}</textarea>
@@ -1675,6 +1769,14 @@ async function viewSettings(ctx) {
     const f = Object.fromEntries(new FormData(pf));
     busy(pf.querySelector('button'), () => api('POST', '/profile', { userId: user.userId, ...f, year: Number(f.year), semester: Number(f.semester) })
       .then(r => { setUser(r.user); renderShell('settings'); announce('Profile saved.'); }).catch(err => announce(err.message, true)));
+  });
+  const pw = main.querySelector('#password-form');
+  if (pw) pw.addEventListener('submit', event => {
+    event.preventDefault();
+    const f = Object.fromEntries(new FormData(pw));
+    if (f.newPassword !== f.confirm) { announce('The two passwords do not match.', true); return; }
+    busy(pw.querySelector('button'), () => api('PUT', '/profile/password', { userId: user.userId, currentPassword: f.currentPassword || '', newPassword: f.newPassword })
+      .then(r => { setUser(r.user); announce('Password saved.'); rerender(true); }).catch(err => announce(err.message, true)));
   });
   const bf = main.querySelector('#bio-form');
   bf.addEventListener('submit', event => {
@@ -1871,6 +1973,7 @@ function setToolsMenu(open, focus = false) {
 
 function signOut() {
   setUser(null);
+  if (window.google?.accounts?.id) window.google.accounts.id.disableAutoSelect();
   coachMessages = [];
   journalDrafts.clear();
   selectedDay = dayKey();

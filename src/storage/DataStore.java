@@ -43,12 +43,23 @@ public class DataStore {
     public static final String FRIENDS = "friends.txt";
     public static final String FORUM = "forum.txt";
     public static final String JOURNAL = "journal.txt";
+    /** Every data file (the ones the GitHub backup keeps). */
+    public static final String[] DATA_FILES = {USERS, COURSES, QUESTIONS, ATTEMPTS, STUDY_LOGS, NOTES, SESSIONS,
+            FRIENDS, FORUM, JOURNAL};
 
     private final Path folder;
     private int skippedLines;
+    private GitHubBackup backup;
 
     public DataStore(Path folder) {
         this.folder = folder;
+    }
+
+    /** Optional: every file written from now on is also queued for the GitHub backup. */
+    public void setBackup(GitHubBackup backup) { this.backup = backup; }
+
+    private void changed(String fileName) {
+        if (backup != null) backup.markDirty(fileName);
     }
 
     public Path getFolder() { return folder; }
@@ -130,13 +141,16 @@ public class DataStore {
         for (String[] f : read(USERS)) {
             try {
                 // v3 adds an optional bio as the last field; older lines have none.
+                // v4 adds email, password hash and Google ID after the bio; older lines have none.
                 if (f[0].equals("STUDENT")) {
                     Student s = new Student(f[1], f[2], f[3], f[4], f[5], Integer.parseInt(f[6]), Integer.parseInt(f[7]));
                     if (f.length > 8) s.setBio(f[8]);
+                    readAccount(s, f, 9);
                     manager.addUser(s);
                 } else if (f[0].equals("INSTRUCTOR")) {
                     Instructor t = new Instructor(f[1], f[2], f.length > 3 ? f[3] : "");
                     if (f.length > 4) t.setBio(f[4]);
+                    readAccount(t, f, 5);
                     manager.addUser(t);
                 } else {
                     skippedLines++;
@@ -227,15 +241,22 @@ public class DataStore {
                 Student s = (Student) users[i];
                 lines[i] = TextCodec.encode(new String[]{"STUDENT", s.getUserId(), s.getName(), s.getMatricNumber(),
                         s.getFaculty(), s.getProgramme(), String.valueOf(s.getYear()), String.valueOf(s.getSemester()),
-                        s.getBio()});
+                        s.getBio(), s.getEmail(), s.getPasswordHash(), s.getGoogleId()});
             } else {
                 Instructor t = (Instructor) users[i];
                 lines[i] = TextCodec.encode(new String[]{"INSTRUCTOR", t.getUserId(), t.getName(), t.getDepartment(),
-                        t.getBio()});
+                        t.getBio(), t.getEmail(), t.getPasswordHash(), t.getGoogleId()});
             }
         }
-        write(USERS, "STUDENT|userId|name|matric|faculty|programme|year|semester|bio  or  "
-                + "INSTRUCTOR|userId|name|department|bio", lines);
+        write(USERS, "STUDENT|userId|name|matric|faculty|programme|year|semester|bio|email|passwordHash|googleId  or  "
+                + "INSTRUCTOR|userId|name|department|bio|email|passwordHash|googleId", lines);
+    }
+
+    /** Reads the optional email, password hash and Google ID that start at field index {@code first}. */
+    private static void readAccount(User user, String[] f, int first) {
+        if (f.length > first) user.setEmail(f[first]);
+        if (f.length > first + 1) user.setPasswordHash(f[first + 1]);
+        if (f.length > first + 2) user.setGoogleId(f[first + 2]);
     }
 
     public void saveCourses(QuizManager manager) throws IOException {
@@ -415,7 +436,7 @@ public class DataStore {
         Files.createDirectories(folder);
         Path target = folder.resolve(fileName);
         Files.writeString(target, content.replace("\n", System.lineSeparator()), StandardCharsets.UTF_8);
-        return target.toAbsolutePath().normalize();
+        return target.toAbsolutePath().normalize();   // reports can be regenerated, so they are not backed up
     }
 
     // --------------------------------------------------------------- helpers
@@ -460,5 +481,6 @@ public class DataStore {
         } catch (IOException atomicNotSupported) {
             Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
         }
+        changed(fileName);
     }
 }

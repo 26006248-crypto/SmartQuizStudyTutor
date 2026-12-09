@@ -9,7 +9,8 @@ Every save writes a temporary file first and then replaces the old file, so a cr
 
 | File | Fields |
 |---|---|
-| `users.txt` | `STUDENT\|userId\|name\|matric\|faculty\|programme\|year\|semester` or `INSTRUCTOR\|userId\|name\|department` |
+| `users.txt` | `STUDENT\|userId\|name\|matric\|faculty\|programme\|year\|semester\|bio\|email\|passwordHash\|googleId` or `INSTRUCTOR\|userId\|name\|department\|bio\|email\|passwordHash\|googleId` |
+| `journal.txt` | `studentId\|date\|mood\|text\|goalCount\|done1\|goal1\|done2\|goal2…` (one line per student per day) |
 | `courses.txt` | `studentId\|courseCode\|courseName\|semester\|examDate` (examDate is `yyyy-MM-dd` or blank) |
 | `questions.txt` | `type\|id\|course\|topic\|points\|difficulty\|source\|ownerId\|aiGenerated\|prompt\|answerKey\|explanation\|optionCount\|option1\|…\|optionN\|sourceRef\|noteId` |
 | `attempts.txt` | `attemptId\|studentId\|questionId\|answer\|correct\|earned\|max\|course\|topic\|difficulty\|confidence\|date\|sessionId` |
@@ -23,6 +24,12 @@ Every save writes a temporary file first and then replaces the old file, so a cr
 | `class_report.txt` | Latest instructor class report (overwritten each time) |
 
 Field values:
+- Account fields in `users.txt` (all optional; older lines without them still load):
+  - `bio`: up to 320 characters.
+  - `email`: lower case, used to log in.
+  - `passwordHash`: `pbkdf2$iterations$salt$hash` (PBKDF2-HMAC-SHA256, Base64). The password itself is never stored.
+  - `googleId`: the Google account ID, set by "Sign in with Google".
+  - An account with a password or Google ID needs a login token for every request that acts as it. Accounts with neither (the shared demo accounts) open with the user ID alone.
 - `type`: `MCQ`, `TF` or `SHORT`.
   - For MCQ, `answerKey` is a letter (`A`–`F`).
   - TF is stored like an MCQ with the options `True|False`, so `A` means true and `B` means false.

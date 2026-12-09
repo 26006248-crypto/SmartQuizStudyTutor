@@ -12,6 +12,9 @@ public abstract class User {
     private String userId;
     private String name;
     private String bio = "";
+    private String email = "";
+    private String passwordHash = "";   // PBKDF2 hash, never the password itself
+    private String googleId = "";       // Google account ID ("sub") when the user signs in with Google
 
     public User(String userId, String name) {
         setUserId(userId);
@@ -49,6 +52,34 @@ public abstract class User {
         }
         this.bio = text;
     }
+
+    public String getEmail() { return email; }
+
+    /** Optional login email; stored in lower case. */
+    public void setEmail(String email) {
+        String text = email == null ? "" : email.trim().toLowerCase();
+        if (!text.isEmpty() && (text.length() > 120 || text.indexOf('@') <= 0 || text.indexOf('|') >= 0
+                || text.indexOf(' ') >= 0 || text.lastIndexOf('.') < text.indexOf('@'))) {
+            throw new IllegalArgumentException("Enter a valid email address.");
+        }
+        this.email = text;
+    }
+
+    public String getPasswordHash() { return passwordHash; }
+
+    public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash == null ? "" : passwordHash.trim(); }
+
+    public String getGoogleId() { return googleId; }
+
+    public void setGoogleId(String googleId) { this.googleId = googleId == null ? "" : googleId.trim(); }
+
+    public boolean hasPassword() { return !passwordHash.isEmpty(); }
+
+    /**
+     * True when the account is protected by a password or a Google sign-in. Older demo accounts
+     * without either can still be opened with the user ID alone.
+     */
+    public boolean hasCredentials() { return hasPassword() || !googleId.isEmpty(); }
 
     /** "STUDENT" or "INSTRUCTOR"; stored as the first field in users.txt. */
     public abstract String getRole();
