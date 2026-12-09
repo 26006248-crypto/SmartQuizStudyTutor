@@ -71,6 +71,14 @@ The same server also hosts the web interface in `web/`. It uses the team's Smart
 - The slider button at the top right opens Glass settings (panel transparency). This is kept in the browser only.
 - My Notes accepts PDF, .txt and .md files. The Java server reads the PDF's text (`service/PdfTextExtractor`, JDK only, no external library) and puts it in the notes box for you to check before saving. It works with PDFs exported from Word, PowerPoint, Google Docs, browsers and LaTeX. Scanned PDFs (pages saved as pictures) and password-protected PDFs cannot be read; the page says so.
 - Without a key in `config.txt`, the AI buttons show "Built-in help · AI offline" and notes stay saved.
+- Sound (`web/sound.js`) is generated in the browser with the Web Audio API. There are no audio files and nothing is fetched from other sites.
+  - A breeze plays once as the home title appears.
+  - A calm lo-fi piece plays on normal pages, and a quieter focus piece plays while you answer.
+  - Two short chimes mark a correct or wrong answer in practice. Exams stay silent until the end.
+  - The speaker button at the top turns music on or off.
+  - The Glass & sound panel (the sliders button at the top) has volume sliders for Background music (default 70%) and Sound effects (default 80%). Both are saved in the browser.
+  - Browsers only play sound after a click. So when the site opens and sound is blocked, a welcome screen appears ("Enter SmartQuiz" / "Enter without music"). The click on "Enter SmartQuiz" starts the music; on the home page it also starts the title and its breeze. When the browser already allows sound, or music is off, the welcome screen is skipped.
+  - For testing, setting localStorage `sq.testBlockedAutoplay` to `1` makes the page act as if sound were blocked.
 - The page never sees the API key. It lives only in `config.txt` on the server.
 
 ## Deploy on Render (Docker)

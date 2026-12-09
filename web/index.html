@@ -9,15 +9,23 @@
   <link rel="icon" type="image/svg+xml" href="assets/brand.svg">
   <link rel="stylesheet" href="styles.css?v=studio-1">
   <link rel="stylesheet" href="study-space.css?v=studio-2">
-  <link rel="stylesheet" href="smartquiz-extras.css?v=auth-1">
+  <link rel="stylesheet" href="smartquiz-extras.css?v=welcome-1">
   <script>
     const root = document.documentElement;
     const isHome = !location.hash.startsWith('#/') || location.hash === '#/';
+    // "sound-gate": the welcome screen may be needed so the browser lets the music start (sound.js decides).
+    // While it is up, the home title waits, so the breeze and the title still arrive together.
+    try {
+      const vol = (key, fallback) => { const v = localStorage.getItem(key); return v === null ? fallback : Number(v); };
+      const music = localStorage.getItem('sq.music') !== 'off' && vol('sq.musicVolume', 70) > 0;
+      const effects = vol('sq.sfxVolume', localStorage.getItem('sq.sfx') === 'off' ? 0 : 80) > 0;
+      if (music || effects) root.classList.add('sound-gate');
+    } catch { root.classList.add('sound-gate'); }
     if (!isHome) root.classList.add('workspace-entry');
     if (isHome && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       root.classList.add('hero-opening');
       setTimeout(() => {
-        if (!root.classList.contains('hero-opening-playing')) root.classList.remove('hero-opening');
+        if (!root.classList.contains('hero-opening-playing') && !root.classList.contains('sound-gate')) root.classList.remove('hero-opening');
       }, 6500);
     }
   </script>
@@ -31,7 +39,8 @@
         <div class="header-right">
           <a class="button button-outline nav-button dashboard-link" href="#/dashboard" id="landing-dashboard" aria-label="Dashboard"><span data-icon="dashboard"></span><span class="dashboard-label">Dashboard</span></a>
           <a class="button button-outline nav-button login-link" href="#/login" id="landing-login">Log in</a>
-          <button type="button" class="icon-button glass-open" popovertarget="glass-options" aria-label="Glass settings" title="Glass settings"><span data-icon="sliders"></span></button>
+          <button type="button" class="icon-button sound-toggle" data-sound-toggle data-state="off" aria-label="Turn background music on" title="Turn background music on"></button>
+          <button type="button" class="icon-button glass-open" popovertarget="glass-options" aria-label="Glass and sound settings" title="Glass and sound settings"><span data-icon="sliders"></span></button>
         </div>
       </div>
     </header>
@@ -72,11 +81,17 @@
   <nav class="arcade-dock" id="arcade-dock" aria-label="SmartQuiz navigation"></nav>
   <section id="glass-options" class="glass-panel" popover="auto" aria-labelledby="glass-title" hidden>
     <div class="glass-panel-heading">
-      <h2 id="glass-title">Glass settings</h2>
-      <button type="button" class="icon-button glass-close" popovertarget="glass-options" popovertargetaction="hide" aria-label="Close glass settings"><span data-icon="x"></span></button>
+      <h2 id="glass-title">Glass &amp; sound</h2>
+      <button type="button" class="icon-button glass-close" popovertarget="glass-options" popovertargetaction="hide" aria-label="Close glass and sound settings"><span data-icon="x"></span></button>
     </div>
     <div class="glass-value"><label for="glass-transparency">Transparency</label><output for="glass-transparency" id="glass-percentage">62%</output></div>
     <input id="glass-transparency" class="glass-range" type="range" min="0" max="100" step="1" value="62">
+    <h3 class="glass-subheading">Sound</h3>
+    <div class="glass-value"><label for="music-volume">Background music</label><output for="music-volume" id="music-volume-value">70%</output></div>
+    <input id="music-volume" class="glass-range" type="range" min="0" max="100" step="1" value="70" data-sound-volume="music">
+    <div class="glass-value"><label for="sfx-volume">Sound effects</label><output for="sfx-volume" id="sfx-volume-value">80%</output></div>
+    <input id="sfx-volume" class="glass-range" type="range" min="0" max="100" step="1" value="80" data-sound-volume="sfx">
+    <p class="glass-note" data-sound-note role="status"></p>
   </section>
   <div id="toast" role="status" aria-live="polite"></div>
   <template id="sheep-template">
@@ -90,8 +105,8 @@
       <span class="sheep-greeting" aria-hidden="true" data-icon="sparkles"></span>
     </button>
   </template>
-  <script type="module" src="app.js?v=auth-2"></script>
+  <script type="module" src="app.js?v=welcome-1"></script>
   <script type="module" src="alpine-motion.js?v=studio-2"></script>
-  <script type="module" src="meadow-motion.js?v=ribbon-1"></script>
+  <script type="module" src="meadow-motion.js?v=welcome-1"></script>
 </body>
 </html>
