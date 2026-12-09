@@ -49,7 +49,9 @@ public class AIHelper {
             String[] config = readConfig();
             if (config[0].isEmpty()) return "AI offline: API_KEY in " + configFile + " is empty or still the placeholder.";
             if (config[1].isEmpty() || config[2].isEmpty()) return "AI offline: API_URL or API_MODEL is missing in " + configFile + ".";
-            return "AI ready: key loaded from " + configFile + " (" + config[0].length() + " characters, model "
+            String source = !env("API_KEY").isEmpty() || !env("GEMINI_API_KEY").isEmpty()
+                    ? "the environment" : configFile.toString();
+            return "AI ready: key loaded from " + source + " (" + config[0].length() + " characters, model "
                     + config[2] + ").";
         } catch (AIServiceException missing) {
             return missing.getMessage();
@@ -117,14 +119,34 @@ public class AIHelper {
         }
     }
 
-    /** Reads config.txt and returns {key, url, model}. MODEL is accepted as an alias of API_MODEL. */
+    /** Free Google Gemini model, used when only a key is given in the environment (OpenAI-compatible endpoint). */
+    static final String DEFAULT_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
+    static final String DEFAULT_MODEL = "gemini-3.5-flash-lite";
+
+    private static String env(String name) {
+        String value = System.getenv(name);
+        return value == null ? "" : value.trim();
+    }
+
+    /**
+     * Returns {key, url, model}. Environment variables (API_KEY or GEMINI_API_KEY, API_URL, API_MODEL) are
+     * used first, so a hosted server (Render) needs no config.txt and the key never enters Git or the image.
+     * With only a key in the environment, the free Gemini model is used. Otherwise config.txt is read;
+     * MODEL is accepted as an alias of API_MODEL.
+     */
     private String[] readConfig() throws AIServiceException {
+        String envKey = env("API_KEY").isEmpty() ? env("GEMINI_API_KEY") : env("API_KEY");
+        if (!envKey.isEmpty()) {
+            String url = env("API_URL").isEmpty() ? DEFAULT_URL : env("API_URL");
+            String model = env("API_MODEL").isEmpty() ? DEFAULT_MODEL : env("API_MODEL");
+            return new String[]{envKey, url, model};
+        }
         String key = "";
         String url = "";
         String model = "";
         if (!Files.exists(configFile)) {
-            throw new AIServiceException("AI is offline: config.txt was not found. Copy config.example.txt to "
-                    + "config.txt and add your API key.");
+            throw new AIServiceException("AI is offline: no API key. Set API_KEY (or GEMINI_API_KEY) on the server, "
+                    + "or copy config.example.txt to config.txt and add your key.");
         }
         try (BufferedReader reader = Files.newBufferedReader(configFile, StandardCharsets.UTF_8)) {
             String line;

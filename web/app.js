@@ -1765,7 +1765,7 @@ async function viewSettings(ctx) {
       <section class="panel"><div class="panel-heading"><h2>Connection</h2></div>
         <p class="small">Server: <strong>${esc(API_BASE)}</strong></p>
         <p class="small" style="margin-top:6px">AI: <span class="pill ${aiConfigured ? 'mint' : 'oat'}">${aiConfigured ? 'Key loaded on the server' : 'Offline · built-in help'}</span></p>
-        <p class="muted small" style="margin-top:8px">The API key lives only in config.txt on the computer running the server. It is never sent to or stored by this page.</p>
+        <p class="muted small" style="margin-top:8px">The API key stays on the server (config.txt or a server setting). It is never sent to or stored by this page.</p>
         <form id="api-form" class="form-stack spaced">
           <label>Server address (only if this page is opened from somewhere else)<input id="api-input" value="${esc(localStorage.getItem('sq.api') || '')}" placeholder="http://localhost:8080/api"></label>
           <div class="form-actions"><button class="button button-outline">Save address</button><button class="button button-text" type="button" data-action="api-reset">Use default</button></div>

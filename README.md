@@ -83,7 +83,7 @@ The same server also hosts the web interface in `web/`. It uses the team's Smart
 
 ## Deploy on Render (Docker)
 The `Dockerfile` compiles `src/` with the JDK and copies in `web/`. It starts the server with `--server --host=0.0.0.0 --port=env --data=/var/data`. Render's `PORT` variable sets the port (10000 by default).
-- `config.txt`, `data/`, logs, `build/`, `backup/`, the tests and `member4/` are kept out of the image by `.dockerignore`. With no `config.txt`, live AI is off and the AI buttons use the built-in help.
+- `config.txt`, `data/`, logs, `build/`, `backup/`, the tests and `member4/` are kept out of the image by `.dockerignore`. Without `config.txt` or an `API_KEY` variable, live AI is off and the AI buttons use the built-in help.
 - On the first start the server finds no `users.txt` in `/var/data`, so it creates the demo data (`S001`, `I001` and the others).
 - On Render: create a **Web Service** from the GitHub repo, choose **Docker** as the language, and set **Health Check Path** to `/api/health`.
 - Render's free plan wipes `/var/data` whenever the service restarts, redeploys or sleeps after 15 idle minutes. To keep accounts and work, turn on the **GitHub data backup**: set these environment variables in Render.
@@ -98,6 +98,15 @@ The `Dockerfile` compiles `src/` with the JDK and copies in `web/`. It starts th
   | `GOOGLE_CLIENT_ID` | optional: a Google OAuth **Web** client ID whose authorized JavaScript origin is the site URL. Shows the "Sign in with Google" button |
 
   On start the server downloads the data files from the repository; after a change it commits the changed files (at most every 30 seconds, and again on shutdown). If the download fails, backups stay off for that run, so an empty disk can never overwrite the saved data. Tokens and secrets are never printed. Without these variables the server works as before (data resets on Render).
+- **Live AI on Render** (quiz generation, tutor replies): `config.txt` is never in the image, so set the key as an environment variable instead. A free Google Gemini key from https://aistudio.google.com/apikey is enough:
+
+  | Variable | Value |
+  |---|---|
+  | `API_KEY` (or `GEMINI_API_KEY`) | the API key, kept only in Render |
+  | `API_URL` | optional, default Gemini's OpenAI-compatible endpoint `https://generativelanguage.googleapis.com/v1beta/openai/chat/completions` |
+  | `API_MODEL` | optional, default the free `gemini-3.5-flash-lite` |
+
+  Environment variables take priority over `config.txt`. The startup log shows only the key's length, never the key.
 - Accounts created on the site need a password (or Google). Only the shared demo accounts (`S001`, `I001`, …) open with the user ID alone, so don't put real personal data in them.
 
 Test the image locally (needs Docker):
