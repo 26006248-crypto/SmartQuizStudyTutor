@@ -1718,6 +1718,7 @@ async function viewSettings(ctx) {
   if (!paint(ctx, `
     ${studioHeader('settings', 'Settings', 'Manage your SmartQuiz profile, courses and connection.')}
     <div class="studio-grid settings-grid">
+      <div class="studio-col">
       <section class="panel"><div class="panel-heading"><h2>Profile</h2></div>
         ${isStudent() ? `<form id="profile-form" class="form-stack">
           <label>Display name<input name="name" value="${esc(profile.name)}" maxlength="80" required></label>
@@ -1730,6 +1731,15 @@ async function viewSettings(ctx) {
         </form>` : `<p><strong>${esc(profile.name)}</strong></p><p class="muted">${esc(profile.summary || '')}</p>`}
         <div class="account-session"><span>Signed in as ${esc(user.userId)}</span><button class="button button-outline" type="button" data-action="sign-out">Log out</button></div>
       </section>
+      <section class="panel"><div class="panel-heading"><h2>Personal Bio</h2>${icon('notebook', 19)}</div>
+        <form id="bio-form" class="form-stack"><label for="learning-bio">Bio or learning motto</label>
+          <textarea id="learning-bio" name="bio" rows="5" maxlength="320" placeholder="My goal is to become a better version of myself, one lesson at a time.">${esc(profile.bio || '')}</textarea>
+          <p class="muted small">Up to 320 characters.${isStudent() ? ' Your motto appears on your Dashboard.' : ''}</p>
+          <button class="button button-primary" data-busy="Saving…">${icon('check', 17)} Save bio</button>
+        </form>
+      </section>
+      </div>
+      <div class="studio-col">
       <section class="panel"><div class="panel-heading"><h2>Password &amp; sign-in</h2>${icon('lock', 19)}</div>
         <p class="small">${profile.email ? 'Email: <strong>' + esc(profile.email) + '</strong>' : 'No email on this account.'}
           ${profile.google ? '<span class="pill mint">Google linked</span>' : ''}</p>
@@ -1739,13 +1749,6 @@ async function viewSettings(ctx) {
             <label>Confirm<input name="confirm" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></label></div>
           <button class="button button-primary" data-busy="Saving…">${icon('check', 17)} ${profile.hasPassword ? 'Change password' : 'Add password'}</button>
         </form>` : '<p class="muted small spaced">This is a shared demo account, so it has no password. Create your own account to keep your work private.</p>'}
-      </section>
-      <section class="panel"><div class="panel-heading"><h2>Personal Bio</h2>${icon('notebook', 19)}</div>
-        <form id="bio-form" class="form-stack"><label for="learning-bio">Bio or learning motto</label>
-          <textarea id="learning-bio" name="bio" rows="5" maxlength="320" placeholder="My goal is to become a better version of myself, one lesson at a time.">${esc(profile.bio || '')}</textarea>
-          <p class="muted small">Up to 320 characters.${isStudent() ? ' Your motto appears on your Dashboard.' : ''}</p>
-          <button class="button button-primary" data-busy="Saving…">${icon('check', 17)} Save bio</button>
-        </form>
       </section>
       ${isStudent() ? `<section class="panel"><div class="panel-heading"><h2>My courses</h2></div>
         ${courses.map(c => `<div class="activity-row"><span class="activity-icon">${icon('book', 16)}</span>
@@ -1768,6 +1771,7 @@ async function viewSettings(ctx) {
           <div class="form-actions"><button class="button button-outline">Save address</button><button class="button button-text" type="button" data-action="api-reset">Use default</button></div>
         </form>
       </section>
+      </div>
     </div>`)) return;
   const pf = main.querySelector('#profile-form');
   if (pf) pf.addEventListener('submit', event => {
