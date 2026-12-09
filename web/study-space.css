@@ -1,4 +1,4 @@
-body:is([data-view="dashboard"], [data-view="coach"], [data-view="progress"], [data-view="settings"]) #workspace::before {
+body:is([data-view="dashboard"], [data-view="coach"], [data-view="progress"], [data-view="settings"], [data-view="discussion"]) #workspace::before {
   display: block;
   inset: 0;
   width: auto;
