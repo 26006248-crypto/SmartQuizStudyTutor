@@ -212,7 +212,7 @@ async function viewLogin(ctx) {
       <label for="login-id">User ID or email</label>
       <div class="login-field">${icon('people', 18)}<input id="login-id" name="userId" placeholder="e.g. your matric number or name@email.com" autocomplete="username" maxlength="120" required></div>
       <label for="login-password">Password</label>
-      <div class="login-field">${icon('lock', 18)}<input id="login-password" name="password" type="password" placeholder="Leave empty for the demo accounts" autocomplete="current-password" maxlength="72"></div>
+      <div class="login-field">${icon('lock', 18)}<input id="login-password" name="password" type="password" data-private-field placeholder="Leave empty for the demo accounts" autocomplete="current-password" maxlength="72"></div>
       <p class="login-error" id="login-error" role="status"></p>
       <button class="button button-primary login-submit" type="submit" data-busy="Logging in…">Log in</button>
     </form>
