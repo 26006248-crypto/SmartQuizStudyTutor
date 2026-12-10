@@ -1,0 +1,14 @@
+# Copy this file to config.txt (same folder) and fill in your own key.
+# config.txt is listed in .gitignore - never commit a real key.
+# Any OpenAI-compatible Chat Completions endpoint works.
+
+API_KEY=
+API_URL=https://api.openai.com/v1/chat/completions
+API_MODEL=gpt-4o-mini
+
+# Google AI Studio (Gemini) example - key from https://aistudio.google.com/apikey:
+# API_URL=https://generativelanguage.googleapis.com/v1beta/openai/chat/completions
+# API_MODEL=gemini-2.5-flash
+
+# Optional: one extra browser origin allowed to call the local API (localhost is always allowed).
+# ALLOWED_ORIGIN=https://your-frontend.example
