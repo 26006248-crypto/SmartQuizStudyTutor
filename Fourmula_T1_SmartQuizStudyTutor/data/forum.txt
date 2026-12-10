@@ -1,1 +1,0 @@
-# SmartQuiz data file. Format: THREAD|threadId|course|authorId|date|bountyPoints|helpfulReplyId|title|body  or  REPLY|replyId|threadId|authorId|date|body

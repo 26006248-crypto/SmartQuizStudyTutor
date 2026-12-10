@@ -1,2 +1,0 @@
-S001|Demo Student|STUDENT
-I001|Demo Instructor|INSTRUCTOR

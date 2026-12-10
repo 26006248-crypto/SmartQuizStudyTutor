@@ -1,1 +1,0 @@
-# SmartQuiz data file. Format: requestId|requesterId|addresseeId|status(PENDING/ACCEPTED)|createdDate|acceptedDate

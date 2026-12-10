@@ -1,2 +1,0 @@
-LOG1796215641300|S001|10|which index is last in array a?|5|50
-LOG1796219428648|S001|CS101|Java  Basics|30|85
