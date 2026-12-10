@@ -1,0 +1,1 @@
+# SmartQuiz data file. Format: noteId|ownerId|course|title|date|content

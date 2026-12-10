@@ -1,0 +1,2 @@
+MCQ|Q001|CS101|Java Basics|Which keyword is used to define a class in Java?|10|struct;class;define;object|class
+MCQ|Q002|WX1002|Java Basics|Which function using override|10|polymorphism;abstraction;inheritance;skdfbk|polymorphism

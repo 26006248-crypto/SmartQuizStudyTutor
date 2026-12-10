@@ -1,0 +1,3 @@
+# SmartQuiz data file. Format: STUDENT|userId|name|matric|faculty|programme|year|semester|bio|email|passwordHash|googleId  or  INSTRUCTOR|userId|name|department|bio|email|passwordHash|googleId
+STUDENT|S001|Demo Student|U2600001|Faculty of Computer Science and Information Technology|Software Engineering|1|1||||
+INSTRUCTOR|I001|Demo Instructor|Department of Software Engineering||||

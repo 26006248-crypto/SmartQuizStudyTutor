@@ -1,0 +1,1 @@
+# SmartQuiz data file. Format: attemptId|studentId|questionId|answer|correct|earned|max|course|topic|difficulty|confidence(1-3)|date|sessionId

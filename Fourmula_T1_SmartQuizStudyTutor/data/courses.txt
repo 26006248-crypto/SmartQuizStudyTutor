@@ -1,0 +1,2 @@
+# SmartQuiz data file. Format: studentId|courseCode|courseName|semester|examDate(yyyy-MM-dd or blank)
+S001|WIX1002|Fundamentals of Programming|1|

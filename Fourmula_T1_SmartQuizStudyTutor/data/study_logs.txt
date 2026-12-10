@@ -1,0 +1,1 @@
+# SmartQuiz data file. Format: logId|studentId|course|topic|minutes|focus(0-100)|date
